@@ -4,6 +4,10 @@ export const PROJECTS: Project[] = [
   {
     id: '1',
     title: '面试麦 - AI智能面试平台',
+    domain: '101.36.122.110:8000',
+    year: '2026',
+    featured: true,
+    iconKind: 'ai',
     description:
       '从解决个人面试痛点出发，独立开发的 AI 全栈面试训练平台。实现简历智能分析、个性化题目生成与连续追问模拟，采用 Next.js 14 + NestJS + LangChain + DeepSeek 构建，通过 SSE 流式响应还原真实面试节奏与压力。',
     coverImage:
@@ -155,6 +159,10 @@ AI 生成内容需要等待几十秒。
   {
     id: '2',
     title: 'Mini Chat Bar - 实时聊天室',
+    domain: '115.190.58.28',
+    year: '2025',
+    featured: true,
+    iconKind: 'chat',
     description:
       '基于 Vue 3 + Socket.IO 构建的全栈实时通信平台，集成 LangChain AI 助手、基于 CRDT 的多人协同编辑及 Electron 跨平台桌面应用。深入探索了消息可靠性、离线同步、实时协作等现代通信产品的核心技术挑战。',
     coverImage:
@@ -404,6 +412,10 @@ Electron的选择：虽然有人批评Electron应用体积大，但它让我用�
   {
     id: '3',
     title: 'MinkeyCloud - 个人云盘系统',
+    domain: 'github.com/KlayPeter/minikeycloud-front',
+    year: '2025',
+    featured: true,
+    iconKind: 'cloud',
     description:
       '从理解浏览器文件能力出发，独立开发的全栈云盘系统。实现大文件分片上传、秒传、断点续传，支持图片 / PDF / Word / Excel / 代码等多格式在线预览，采用 Vue 3 + Element Plus 构建，可实际用于文件存储与学习资料分享。',
     coverImage:
@@ -726,6 +738,10 @@ Vue 3 / Vite / Element Plus / spark-md5 / vue-pdf-embed / docx-preview / xlsx / 
   {
     id: '4',
     title: 'MetaSo CMS - 内容管理系统',
+    domain: 'internal.metaso-cms',
+    year: '2025',
+    featured: false,
+    iconKind: 'cms',
     description:
       '与同学协作完成的综合实训 CMS 后台管理系统，负责前端整体实现。支持多编辑器集成、权限驱动路由与模块化架构，采用 Vue 3 + TypeScript + Element Plus 构建，是第一次接近企业开发模式的完整实践经历。',
     coverImage:
@@ -848,6 +864,10 @@ Element Plus 按需引入
   {
     id: '5',
     title: 'FRE123 - 导航平台后台管理系统',
+    domain: 'github.com/fre123-com/fre123-nav',
+    year: '2025',
+    featured: true,
+    iconKind: 'nav',
     description:
       '与师兄共同开发的开源导航平台后台管理系统，负责后台前端及部分前台开发。实现拖拽排序、分层配置与实时预览、Docker 一键部署，GitHub 获得 600+ Star，帮助非技术用户也能顺利搭建自己的导航网站。',
     coverImage:
@@ -953,6 +973,26 @@ GitHub ⭐600+，用户实际使用
 开源经验：写清晰文档、处理 GitHub Issue、回应用户反馈
 
 从代码到产品：不仅实现功能，还能交付可用、稳定、用户喜欢的产品`,
+  },
+  {
+    id: '6',
+    title: 'MMX.dev 2.0 - 建筑网格数字花园',
+    domain: 'github.com/KlayPeter/MmxDev',
+    year: '2026',
+    featured: true,
+    iconKind: 'grid',
+    description:
+      '【持续迭代】融合作品集、长文博客、随手记、影像墙与互动实验室的个人数字大本营。采用暖纸/暖黑建筑网格美学、悬浮 Dock、Web Audio 微交互与可插拔前端存储层。',
+    coverImage:
+      'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&q=80&w=800',
+    tags: ['React 19', 'TypeScript', 'Tailwind v4', 'Motion', 'Canvas'],
+    category: 'Web',
+    githubUrl: 'https://github.com/KlayPeter/MmxDev',
+    liveUrl: '',
+    situation: `过去我的内容分散在 Hexo 博客、VuePress 知识库和独立作品集三个站点里，每次想「随手写几句话」或塞进一个新奇的交互实验，都要切项目、跑部署命令，摩擦力很高。`,
+    task: `在现有 MmxDev 基础上二次开发，将个人名片、STAR 作品集、Markdown 长文、Flomo 式随手记、影像媒体墙与新奇实验室收口到同一套高质感设计语言下，并预留好后端 API 适配层。`,
+    action: `1. 建立暖纸白 / 深焙黑建筑网格 Design Tokens 与悬浮毛玻璃 Dock 导航（含 G+Key 快捷键与 Cmd+K 命令面板）。\n2. 将旧博客经验沉淀为站内 Markdown 归档笔记，前端内置随手记与草稿编辑器，通过 ContentRepository 接口解耦本地与后端存储。\n3. 打造零重依赖的 Canvas 点阵肖像、3D 线框投影仪与 Web Audio 合成音效实验室。`,
+    result: `交付了一套开箱即用、视觉克制且极具把玩感的个人主页基座，后续只需按需替换 Mock 数据或接入后端 API 即可持续生长。`,
   },
 ]
 

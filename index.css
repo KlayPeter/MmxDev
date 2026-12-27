@@ -1,199 +1,546 @@
-/* ============================================
-   Markdown Content Styles (.md-content)
-   Used in ProjectDetail and AISkillDetail
-   ============================================ */
+@import "tailwindcss";
 
-.md-content {
-  color: #475569;
-  line-height: 1.8;
-  font-size: 1.0625rem;
+@custom-variant dark (&:where(.dark, .dark *, :root:has(> head > meta[name="color-scheme"][content="dark"]) *));
+
+/* ==========================================================================
+   MMX.dev Architectural Design Tokens
+   Warm Paper (Light) & Warm Espresso (Dark) + Burnt-Orange Signal Accent
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  --font-sans: "Geist", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Light Mode Warm Paper Scale (default fallback) */
+  --gray-1: #fcfcfb;
+  --gray-2: #f7f7f6;
+  --gray-3: #efeeed;
+  --gray-4: #e2e1df;
+  --gray-5: #d4d2cf;
+  --gray-6: #b8b5b0;
+  --gray-7: #96938d;
+  --gray-8: #767472;
+  --gray-9: #5e5c59;
+  --gray-10: #494744;
+  --gray-11: #32302d;
+  --gray-12: #1e1d1b;
+
+  --surface-1: #f5f4f3;
+  --surface-2: #f8f8f6;
+  --surface-elevated: rgba(252, 252, 251, 0.84);
+
+  --signal: #d55c13;
+  --signal-soft: rgba(213, 92, 19, 0.1);
+  --signal-border: rgba(213, 92, 19, 0.28);
+  --selection-highlight: rgba(239, 227, 69, 0.58);
+
+  --rail-color: rgba(30, 29, 27, 0.11);
+  --rail-dash: rgba(30, 29, 27, 0.15);
+  --dock-bg: rgba(252, 252, 251, 0.78);
+  --dock-border: rgba(30, 29, 27, 0.1);
+  --dock-shadow: 0 12px 36px -8px rgba(30, 29, 27, 0.14), 0 2px 6px rgba(30, 29, 27, 0.05);
+  --border-hairline: 1px;
 }
 
-/* Headings */
+@media (min-resolution: 2dppx) {
+  :root {
+    --border-hairline: 0.75px;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+/* Warm Espresso Dark Mode */
+:root.dark,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  --gray-1: #0f0d0a;
+  --gray-2: #151310;
+  --gray-3: #1d1a16;
+  --gray-4: #292622;
+  --gray-5: #38342e;
+  --gray-6: #4c4840;
+  --gray-7: #6a665f;
+  --gray-8: #8a867f;
+  --gray-9: #a4a099;
+  --gray-10: #bebbb5;
+  --gray-11: #d6d4cf;
+  --gray-12: #ecebe7;
+
+  --surface-1: #14120f;
+  --surface-2: #191714;
+  --surface-elevated: rgba(21, 19, 16, 0.86);
+
+  --signal: #f0772d;
+  --signal-soft: rgba(240, 119, 45, 0.14);
+  --signal-border: rgba(240, 119, 45, 0.34);
+  --selection-highlight: rgba(203, 194, 74, 0.28);
+
+  --rail-color: rgba(236, 235, 231, 0.1);
+  --rail-dash: rgba(236, 235, 231, 0.13);
+  --dock-bg: rgba(21, 19, 16, 0.8);
+  --dock-border: rgba(236, 235, 231, 0.12);
+  --dock-shadow: 0 16px 44px -8px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light):not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --gray-1: #0f0d0a;
+    --gray-2: #151310;
+    --gray-3: #1d1a16;
+    --gray-4: #292622;
+    --gray-5: #38342e;
+    --gray-6: #4c4840;
+    --gray-7: #6a665f;
+    --gray-8: #8a867f;
+    --gray-9: #a4a099;
+    --gray-10: #bebbb5;
+    --gray-11: #d6d4cf;
+    --gray-12: #ecebe7;
+    --surface-1: #14120f;
+    --surface-2: #191714;
+    --surface-elevated: rgba(21, 19, 16, 0.86);
+    --signal: #f0772d;
+    --signal-soft: rgba(240, 119, 45, 0.14);
+    --signal-border: rgba(240, 119, 45, 0.34);
+    --selection-highlight: rgba(203, 194, 74, 0.28);
+    --rail-color: rgba(236, 235, 231, 0.1);
+    --rail-dash: rgba(236, 235, 231, 0.13);
+    --dock-bg: rgba(21, 19, 16, 0.8);
+    --dock-border: rgba(236, 235, 231, 0.12);
+    --dock-shadow: 0 16px 44px -8px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* ==========================================================================
+   Base Reset & Typography
+   ========================================================================== */
+
+html {
+  background-color: var(--gray-1);
+  color: var(--gray-12);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--gray-1);
+  color: var(--gray-12);
+  min-height: 100dvh;
+  overflow-x: hidden;
+  transition: background-color 240ms ease, color 240ms ease;
+}
+
+::selection {
+  background-color: var(--selection-highlight);
+  color: var(--gray-12);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Architectural Signature Motifs (cali.so inspired + upgraded)
+   ========================================================================== */
+
+/* Dashed Hairline Dividers */
+.hairline-t {
+  border-top: var(--border-hairline) solid var(--gray-4);
+}
+.hairline-b {
+  border-bottom: var(--border-hairline) solid var(--gray-4);
+}
+.hairline-dashed-t {
+  border-top: var(--border-hairline) dashed var(--rail-dash);
+}
+.hairline-dashed-b {
+  border-bottom: var(--border-hairline) dashed var(--rail-dash);
+}
+.hairline-dashed-l {
+  border-left: var(--border-hairline) dashed var(--rail-dash);
+}
+.hairline-dashed-r {
+  border-right: var(--border-hairline) dashed var(--rail-dash);
+}
+
+/* Diagonal -45deg Hatched Section Tag Square */
+.section-tag-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 2.5px,
+    var(--gray-5) 2.5px,
+    var(--gray-5) 3.5px
+  );
+}
+
+/* Dotted horizontal leader line between article title & date */
+.dotted-leader {
+  background-image: radial-gradient(circle, var(--gray-5) 1px, transparent 1px);
+  background-position: bottom;
+  background-size: 6px 2px;
+  background-repeat: repeat-x;
+}
+
+/* Camera Calibration Corner Brackets on Hover (Photos / Interactive Cards) */
+.calibration-frame {
+  position: relative;
+}
+.calibration-frame::before,
+.calibration-frame::after,
+.calibration-corners::before,
+.calibration-corners::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-color: var(--signal);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 10;
+}
+.calibration-frame::before {
+  top: 6px;
+  left: 6px;
+  border-top: 1.5px solid var(--signal);
+  border-left: 1.5px solid var(--signal);
+  transform: translate(3px, 3px);
+}
+.calibration-frame::after {
+  top: 6px;
+  right: 6px;
+  border-top: 1.5px solid var(--signal);
+  border-right: 1.5px solid var(--signal);
+  transform: translate(-3px, 3px);
+}
+.calibration-corners::before {
+  bottom: 6px;
+  left: 6px;
+  border-bottom: 1.5px solid var(--signal);
+  border-left: 1.5px solid var(--signal);
+  transform: translate(3px, -3px);
+}
+.calibration-corners::after {
+  bottom: 6px;
+  right: 6px;
+  border-bottom: 1.5px solid var(--signal);
+  border-right: 1.5px solid var(--signal);
+  transform: translate(-3px, -3px);
+}
+.calibration-frame:hover::before,
+.calibration-frame:hover::after,
+.calibration-frame:hover .calibration-corners::before,
+.calibration-frame:hover .calibration-corners::after,
+.calibration-frame:focus-within::before,
+.calibration-frame:focus-within::after,
+.calibration-frame:focus-within .calibration-corners::before,
+.calibration-frame:focus-within .calibration-corners::after {
+  opacity: 1;
+  transform: translate(0, 0);
+}
+
+/* Subtle architectural grid background for Lab & Hero accents */
+.blueprint-grid-bg {
+  background-size: 24px 24px;
+  background-image:
+    linear-gradient(to right, var(--rail-color) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--rail-color) 1px, transparent 1px);
+}
+
+/* Floating Frosted-Glass Dock */
+.dock-glass {
+  background: var(--dock-bg);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  border: 1px solid var(--dock-border);
+  box-shadow: var(--dock-shadow);
+}
+
+/* Keycap Pill */
+.keycap {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--gray-4);
+  background: var(--gray-2);
+  color: var(--gray-9);
+  box-shadow: 0 1px 0 var(--gray-4);
+}
+
+/* ==========================================================================
+   Native <dialog> Top-Layer Entry & Exit Animations (Modern Web Guidance)
+   ========================================================================== */
+
+dialog.arch-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--gray-4);
+  border-radius: 16px;
+  background: var(--gray-1);
+  color: var(--gray-12);
+  box-shadow: var(--dock-shadow);
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 3rem);
+  overflow: hidden;
+
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+dialog.arch-dialog::backdrop {
+  background-color: rgba(15, 13, 10, 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.arch-dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(8px) scale(0.97);
+    }
+  }
+
+  &::backdrop {
+    background-color: rgba(15, 13, 10, 0.52);
+    backdrop-filter: blur(6px);
+
+    @starting-style {
+      background-color: rgba(15, 13, 10, 0);
+      backdrop-filter: blur(0px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.arch-dialog,
+  dialog.arch-dialog::backdrop {
+    transition-duration: 0.08s;
+  }
+}
+
+/* ==========================================================================
+   Editorial Markdown Content (.md-content) — Light & Dark Tokenized
+   ========================================================================== */
+
+.md-content {
+  color: var(--gray-11);
+  line-height: 1.85;
+  font-size: 0.98rem;
+  word-break: break-word;
+}
+
 .md-content h1 {
-  font-size: 2rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin-top: 2.5rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--gray-12);
+  margin-top: 2.25rem;
   margin-bottom: 1rem;
-  line-height: 1.25;
+  line-height: 1.3;
   letter-spacing: -0.025em;
 }
 
 .md-content h2 {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin-top: 2.5rem;
-  margin-bottom: 0.875rem;
+  font-size: 1.32rem;
+  font-weight: 600;
+  color: var(--gray-12);
+  margin-top: 2.4rem;
+  margin-bottom: 0.9rem;
   padding-bottom: 0.5rem;
-  border-bottom: 2px solid #e2e8f0;
-  letter-spacing: -0.015em;
+  border-bottom: 1px dashed var(--gray-4);
+  letter-spacing: -0.02em;
+  scroll-margin-top: 2rem;
 }
 
 .md-content h3 {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #1e293b;
-  margin-top: 2rem;
-  margin-bottom: 0.75rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--gray-12);
+  margin-top: 1.8rem;
+  margin-bottom: 0.65rem;
+  scroll-margin-top: 2rem;
 }
 
 .md-content h4 {
-  font-size: 1.0625rem;
-  font-weight: 700;
-  color: #334155;
-  margin-top: 1.5rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--gray-11);
+  margin-top: 1.4rem;
   margin-bottom: 0.5rem;
 }
 
-/* Paragraph */
 .md-content p {
-  margin-bottom: 1rem;
-  color: #475569;
+  margin-bottom: 1.05rem;
+  color: var(--gray-11);
 }
 
-/* Links */
 .md-content a {
-  color: #0284c7;
-  text-decoration: none;
-  border-bottom: 1px solid #bae6fd;
-  transition: color 0.15s, border-color 0.15s;
+  color: var(--signal);
+  text-decoration: underline;
+  text-decoration-color: var(--signal-border);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 160ms ease, opacity 160ms ease;
 }
+
 .md-content a:hover {
-  color: #0369a1;
-  border-bottom-color: #0369a1;
+  text-decoration-color: var(--signal);
 }
 
-/* Strong / Em */
 .md-content strong {
-  font-weight: 700;
-  color: #1e293b;
-}
-.md-content em {
-  font-style: italic;
-  color: #64748b;
+  font-weight: 600;
+  color: var(--gray-12);
 }
 
-/* Lists */
 .md-content ul,
 .md-content ol {
-  padding-left: 1.75rem;
-  margin-bottom: 1rem;
+  padding-left: 1.4rem;
+  margin-bottom: 1.1rem;
 }
+
 .md-content ul {
   list-style-type: disc;
 }
+
 .md-content ol {
   list-style-type: decimal;
 }
+
 .md-content li {
-  margin-bottom: 0.375rem;
-  color: #475569;
-  padding-left: 0.25rem;
-}
-.md-content li::marker {
-  color: #38bdf8;
-  font-weight: 700;
-}
-.md-content ol li::marker {
-  color: #0284c7;
-  font-weight: 700;
-}
-/* Nested lists */
-.md-content li > ul,
-.md-content li > ol {
-  margin-top: 0.375rem;
-  margin-bottom: 0.375rem;
+  margin-bottom: 0.42rem;
+  color: var(--gray-11);
 }
 
-/* Blockquote */
+.md-content li::marker {
+  color: var(--signal);
+}
+
 .md-content blockquote {
-  border-left: 4px solid #38bdf8;
-  background: linear-gradient(to right, #f0f9ff, transparent);
-  padding: 0.875rem 1.25rem;
-  border-radius: 0 0.5rem 0.5rem 0;
-  margin: 1.5rem 0;
-  color: #334155;
-  font-style: italic;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  border-left: 2px solid var(--signal);
+  background: var(--surface-1);
+  padding: 0.85rem 1.15rem;
+  border-radius: 0 8px 8px 0;
+  margin: 1.4rem 0;
+  color: var(--gray-10);
 }
-.md-content blockquote p {
-  margin-bottom: 0.5rem;
-  color: #334155;
-}
+
 .md-content blockquote p:last-child {
   margin-bottom: 0;
 }
 
-/* Inline code */
 .md-content code {
-  font-family: 'Fira Code', 'Cascadia Code', Consolas, 'Courier New', monospace;
-  font-size: 0.875em;
-  color: #db2777;
-  background-color: #fdf2f8;
-  padding: 0.15em 0.45em;
-  border-radius: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  color: var(--signal);
+  background-color: var(--surface-1);
+  border: 1px solid var(--gray-4);
+  padding: 0.12em 0.4em;
+  border-radius: 5px;
 }
 
-/* Code blocks */
 .md-content pre {
-  background-color: #0f172a;
-  border: 1px solid #1e293b;
-  border-radius: 0.75rem;
-  padding: 1.25rem 1.5rem;
+  background-color: #161411;
+  border: 1px solid #2b2722;
+  border-radius: 10px;
+  padding: 1rem 1.2rem;
   overflow-x: auto;
-  margin: 1.5rem 0;
-  box-shadow: 0 4px 24px rgba(0,0,0,0.1);
+  margin: 1.4rem 0;
 }
+
 .md-content pre code {
-  color: #e2e8f0;
+  color: #e8e6e1;
   background: none;
+  border: none;
   padding: 0;
-  font-size: 0.875rem;
+  font-size: 0.83rem;
   line-height: 1.7;
 }
 
-/* Horizontal rule */
 .md-content hr {
   border: none;
-  border-top: 1px solid #e2e8f0;
-  margin: 2.5rem 0;
+  border-top: 1px dashed var(--gray-4);
+  margin: 2rem 0;
 }
 
-/* Tables */
 .md-content table {
   width: 100%;
   border-collapse: collapse;
-  margin: 1.5rem 0;
-  font-size: 0.9375rem;
-  border-radius: 0.75rem;
+  margin: 1.4rem 0;
+  font-size: 0.88rem;
+  border: 1px solid var(--gray-4);
+  border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 1px 6px rgba(0,0,0,0.06);
 }
+
 .md-content th {
-  background-color: #f1f5f9;
-  font-weight: 700;
-  color: #1e293b;
+  background: var(--surface-1);
+  color: var(--gray-12);
+  font-weight: 600;
   text-align: left;
-  padding: 0.75rem 1rem;
-  border-bottom: 2px solid #e2e8f0;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--gray-4);
 }
+
 .md-content td {
-  padding: 0.625rem 1rem;
-  border-bottom: 1px solid #f1f5f9;
-  color: #475569;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px dashed var(--gray-4);
+  color: var(--gray-11);
 }
+
 .md-content tr:last-child td {
   border-bottom: none;
 }
-.md-content tr:hover td {
-  background-color: #f8fafc;
-}
 
-/* Images */
 .md-content img {
   max-width: 100%;
-  border-radius: 0.75rem;
-  margin: 1rem 0;
+  border-radius: 10px;
+  border: 1px solid var(--gray-4);
+  margin: 1.25rem 0;
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--gray-5);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gray-7);
 }

@@ -1,243 +1,47 @@
-# DevOrbit - 个人作品集网站
+# MMX.dev 2.0 — 麦旻轩的建筑网格数字花园
 
-<div align="center">
-
-一个现代化的个人作品集网站，展示前端开发与 AI 工程技能。
-
-[在线演示](#) | [查看项目](#) | [联系我](mailto:kt_mmxyy2377@qq.com)
-
-</div>
+融合**个人作品集 + 长文博客 + 随手记 + 影像媒体 + 新奇互动实验室**的个人数字大本营。采用现代建筑虚线标尺网格美学、暖纸白 / 深焙黑双主题、底部悬浮毛玻璃 Dock 导航与可插拔前端存储层。
 
 ---
 
-## 📖 项目简介
+## 核心特性
 
-DevOrbit 是一个专为 2026 应届毕业生打造的个人作品集网站，专注于展示前端开发、全栈工程和 AI 应用集成能力。网站采用现代化设计风格，提供流畅的用户体验和响应式布局。
-
-### ✨ 核心特性
-
-- 🎨 **现代化设计** - 采用简约风格，注重视觉层次和用户体验
-- 📱 **完全响应式** - 适配各种设备尺寸，从手机到桌面端
-- ⚡ **高性能** - 使用 Vite 构建，快速加载和热更新
-- 🎯 **项目展示** - STAR 方法展示项目详情（Situation, Task, Action, Result）
-- 🤖 **AI 技能展示** - 突出 AI 工程和大语言模型应用能力
-- 🔍 **项目分类** - 支持按类别筛选项目（AI、Web、Mobile）
-- 🌐 **多页面路由** - 使用 React Router 实现流畅的页面切换
-
----
-
-## 🛠️ 技术栈
-
-### 前端框架
-- **React 18** - 用户界面构建
-- **TypeScript** - 类型安全的 JavaScript
-- **Vite** - 下一代前端构建工具
-
-### 样式与设计
-- **Tailwind CSS** - 实用优先的 CSS 框架
-- **Lucide React** - 现代化图标库
-- **自定义动画** - 流畅的过渡效果和交互
-
-### 路由与导航
-- **React Router DOM** - 客户端路由管理
-
-### 内容处理
-- **Marked** - Markdown 解析和渲染
+- **交互式半调点阵肖像**：基于 HTML5 Canvas 实时将真实人像转为细腻半调点阵，自动智能抠除证件照蓝底、支持明暗双正向点阵渲染、鼠标磁力微扰动与点击切色。
+- **底部悬浮毛玻璃 Dock + 全局快捷键**：
+  - `G` + `H / W / P / J / L / A` 快速切换首页 / 写作 / 影像 / 项目 / 实验室 / 关于
+  - `⌘K` / `Ctrl+K` 唤起全局命令面板，秒搜文章、项目、实验室与快捷操作
+  - 偏好设置弹窗：浅色 / 系统 / 深色三态主题、Web Audio 合成微交互音效开关、建筑网格标尺开关
+- **写作与随手记（`/writing`）**：
+  - **长文博客**：按年份归档 + 超大水印年份 + 自动目录大纲（TOC）+ 阅读进度条，支持本地草稿实时预览与 `.md` 导出
+  - **随手记 Memos**：开箱即用的 Flomo 式即时记录栏（`⌘/Ctrl + Enter` 立即发布），支持置顶、编辑、筛选、搜索与一键导出 Markdown
+  - **旧站归档**：完整保留 `KlayPeter.github.io`（Hexo + Butterfly）与 `learning-share`（VuePress 2 + Theme Hope）两套历史站点的站内复盘笔记（源文件位于 `content/notes/`）
+- **影像与媒体（`/media`）**：带取景器校准角标的瀑布流画廊、原生 `<dialog>` 高清 EXIF 灯箱（支持 `← / → / Esc`）、本地上传预览与交互式循环唱片架、3D 珍藏书架。
+- **作品集与 AI 专栏（`/projects`）**：蓝图罗盘横幅 + STAR 深度项目复盘 + AI 工程思考专栏。
+- **新奇实验室（`/lab`）**：
+  - `EXP 01`：半调点阵肖像工坊（调参、换图、导出 PNG）
+  - `EXP 02`：纯 Canvas 60fps 3D / 4D 线框全息投影仪（4D 超立方体 / 二十面体 / 环形曲面）
+  - `EXP 03`：3D 透视校准卡片 & Web Audio 机械音效合成台
 
 ---
 
-## 🚀 快速开始
+## 替换 Mock 数据与接入后端指南
 
-### 环境要求
+当前项目为「前端先行」架构，所有待替换的 Mock 数据均集中在 `data/` 目录：
 
-- Node.js 16.x 或更高版本
-- npm 或 yarn 包管理器
+- **个人基础信息 / 经历 / 旧站链接**：`data/experience.ts`
+- **头像原图**：`public/avatar.jpg`（替换同名文件即可自动生成新点阵）
+- **文章列表**：`data/articles.ts`（另有两篇真实归档笔记在 `content/notes/*.md`）
+- **初始随手记**：`data/memos.ts`
+- **影像照片 / 唱片 / 书架**：`data/media.ts`
+- **项目作品集**：`data/projects.ts`
+- **接入后端 API**：见 `services/contentStore.ts` 中的 `ContentRepository` 接口。后续接入自建 Node/NestJS（如复用 `mmx-blog-api`）或 Supabase 时，只需实现同一接口替换 `LocalContentRepository` 即可零重构切换。
 
-### 安装步骤
+---
 
-1. **克隆项目**
-   ```bash
-   git clone <repository-url>
-   cd DevOrbit
-   ```
-
-2. **安装依赖**
-   ```bash
-   npm install
-   ```
-
-3. **启动开发服务器**
-   ```bash
-   npm run dev
-   ```
-
-4. **访问应用**
-
-   打开浏览器访问 `http://localhost:5173`
-
-### 构建生产版本
+## 本地运行
 
 ```bash
-npm run build
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # 生产构建
 ```
-
-构建产物将生成在 `dist` 目录中。
-
-### 预览生产构建
-
-```bash
-npm run preview
-```
-
----
-
-## 📁 项目结构
-
-```
-DevOrbit/
-├── src/
-│   ├── components/        # 可复用组件
-│   │   └── Card.tsx      # 卡片组件
-│   ├── pages/            # 页面组件
-│   │   ├── Home.tsx      # 首页
-│   │   ├── Projects.tsx  # 项目列表
-│   │   ├── ProjectDetail.tsx  # 项目详情
-│   │   ├── AISkills.tsx  # AI 技能展示
-│   │   └── About.tsx     # 关于我
-│   ├── data/             # 数据文件
-│   │   ├── projects.ts   # 项目数据
-│   │   ├── blogs.ts      # 博客数据
-│   │   └── notes.ts      # 笔记数据
-│   ├── constants.tsx     # 常量和配置
-│   ├── App.tsx           # 应用主组件
-│   ├── main.tsx          # 应用入口
-│   └── index.css         # 全局样式
-├── public/               # 静态资源
-├── index.html           # HTML 模板
-├── package.json         # 项目配置
-├── tsconfig.json        # TypeScript 配置
-├── vite.config.ts       # Vite 配置
-└── tailwind.config.js   # Tailwind CSS 配置
-```
-
----
-
-## 🎯 主要功能
-
-### 1. 首页
-- 个人介绍和技能概览
-- 快速导航到各个板块
-- 精选项目展示
-
-### 2. 项目展示
-- 项目列表展示，支持分类筛选
-- 项目详情页采用 STAR 方法展示
-- 技术栈标签和项目链接
-
-### 3. AI 技能
-- 展示 AI 工程相关技能
-- 包括：高效编码工作流、RAG 知识系统、AI 智能体编排、高级提示工程
-
-### 4. 关于我
-- 个人信息和教育背景
-- 技术栈和熟练程度
-- 兴趣爱好和联系方式
-
----
-
-## 🎨 设计特点
-
-- **玻璃态效果** - 导航栏采用毛玻璃效果
-- **渐变色彩** - 精心设计的色彩渐变
-- **微交互** - 悬停效果和过渡动画
-- **卡片设计** - 统一的卡片组件系统
-- **响应式布局** - 移动端优先的设计理念
-
----
-
-## 📝 自定义内容
-
-### 修改个人信息
-
-编辑 `src/pages/About.tsx` 文件中的个人信息：
-
-```typescript
-<h1>你的名字</h1>
-<h2>你的职位</h2>
-<a href="mailto:your-email@example.com">联系我</a>
-```
-
-### 添加项目
-
-在 `src/data/projects.ts` 中添加新项目：
-
-```typescript
-{
-  id: 'project-id',
-  title: '项目标题',
-  description: '项目简介',
-  category: 'AI' | 'Web' | 'Mobile',
-  tags: ['React', 'TypeScript'],
-  coverImage: '图片URL',
-  situation: 'Markdown 格式的背景介绍',
-  task: 'Markdown 格式的任务描述',
-  action: 'Markdown 格式的行动步骤',
-  result: 'Markdown 格式的结果总结',
-  liveUrl: '在线演示链接',
-  githubUrl: 'GitHub 仓库链接'
-}
-```
-
-### 修改技能展示
-
-编辑 `src/pages/AISkills.tsx` 中的技能列表。
-
----
-
-## 🔧 开发说明
-
-### 代码规范
-
-- 使用 TypeScript 进行类型检查
-- 遵循 React Hooks 最佳实践
-- 组件采用函数式编程风格
-- 使用 Tailwind CSS 实用类进行样式编写
-
-### 性能优化
-
-- 图片懒加载
-- 路由代码分割
-- CSS 按需加载
-- 生产构建优化
-
----
-
-## 📄 许可证
-
-本项目仅用于个人作品集展示。
-
----
-
-## 👤 作者
-
-**麦旻轩**
-
-- 职位：2026应届毕业生 · 前端/全栈工程师
-- 邮箱：kt_mmxyy2377@qq.com
-- 专注：前端开发、AI 应用集成、用户体验设计
-
----
-
-## 🙏 致谢
-
-感谢所有开源项目和工具的贡献者，让这个作品集网站得以实现。
-
----
-
-<div align="center">
-
-**用代码创造价值** ✨
-
-Made with ❤️ by MMX.dev
-
-</div>

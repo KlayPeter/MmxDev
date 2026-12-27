@@ -1,90 +1,68 @@
-import React from 'react'
-import { useParams, Link } from 'react-router-dom'
-import { marked } from 'marked'
-import { ICONS } from '../constants'
-import { AI_SKILLS } from '../data/aiSkills'
+import React from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, Sparkle } from '@phosphor-icons/react';
+import { AI_SKILLS } from '../data/aiSkills';
+import { SafeMarkdown } from '../components/SafeMarkdown';
+import { playSound } from '../utils/sound';
 
 const AISkillDetail: React.FC = () => {
-  const { id } = useParams()
-  const skill = AI_SKILLS.find((s) => s.id === id)
-
-  const iconMap = {
-    Vibe: ICONS.Vibe,
-    LLM: ICONS.LLM,
-    Agent: ICONS.Agent,
-    Prompt: ICONS.Prompt,
-  }
-
-  const renderMarkdown = (content: string) => {
-    return { __html: marked(content || '') }
-  }
+  const { id } = useParams();
+  const skill = AI_SKILLS.find((s) => s.id === id);
 
   if (!skill) {
     return (
-      <div className="max-w-4xl mx-auto px-6 py-20 text-center">
-        <h2 className="text-2xl font-bold mb-4">内容未找到</h2>
-        <Link to="/ai" className="text-sky-600 hover:underline">
-          返回 AI 技能
+      <div className="py-24 text-center space-y-4">
+        <p className="font-mono text-[12px] text-[var(--gray-7)]">404 · ENTRY NOT FOUND</p>
+        <h1 className="text-xl font-semibold text-[var(--gray-12)]">未找到对应 AI 专栏内容</h1>
+        <Link
+          to="/projects"
+          className="inline-flex items-center gap-1.5 text-[13px] text-[var(--signal)] hover:underline"
+        >
+          <ArrowLeft size={14} />
+          <span>返回项目与 AI 经验</span>
         </Link>
       </div>
-    )
+    );
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-12">
+    <article className="pt-8">
       <Link
-        to="/ai"
-        className="inline-flex items-center text-slate-500 hover:text-sky-600 mb-8 transition-colors"
+        to="/projects"
+        onClick={() => playSound('tick')}
+        className="inline-flex items-center gap-1.5 text-[13px] text-[var(--gray-8)] hover:text-[var(--gray-12)] transition-colors mb-7"
       >
-        <svg
-          className="w-4 h-4 mr-2"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M15 19l-7-7 7-7"
-          />
-        </svg>
-        返回 AI 技能
+        <ArrowLeft size={14} aria-hidden="true" />
+        <span>返回项目与 AI 专栏</span>
       </Link>
 
-      <div className="mb-12">
-        <div
-          className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-6 ${skill.bgColor} ${skill.color}`}
-        >
-          {iconMap[skill.iconKey]}
+      <header className="space-y-4 pb-7 mb-8 hairline-dashed-b">
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--signal-soft)] border border-[var(--signal-border)] text-[var(--signal)] font-mono text-[11px]">
+          <Sparkle size={12} weight="fill" aria-hidden="true" />
+          <span>AI 工程思考专栏</span>
         </div>
 
-        <h1 className="text-4xl md:text-5xl font-black text-slate-900 mb-6 leading-tight tracking-tight">
+        <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.025em] text-[var(--gray-12)] leading-snug">
           {skill.title}
         </h1>
 
-        <div className="flex flex-wrap gap-2 mb-8">
+        <p className="text-[14.5px] leading-relaxed text-[var(--gray-8)]">{skill.summary}</p>
+
+        <div className="flex flex-wrap gap-1.5">
           {skill.badges.map((badge) => (
             <span
               key={badge}
-              className={`px-4 py-1.5 text-xs font-bold rounded-full ${skill.bgColor} ${skill.color}`}
+              className="px-2 py-0.5 rounded-md font-mono text-[11px] bg-[var(--surface-1)] border border-[var(--gray-4)] text-[var(--gray-9)]"
             >
-              {badge}
+              #{badge}
             </span>
           ))}
         </div>
+      </header>
 
-        <p className="text-slate-500 text-lg leading-relaxed border-l-4 border-slate-200 pl-5">
-          {skill.summary}
-        </p>
-      </div>
+      <SafeMarkdown markdown={skill.content} />
+    </article>
+  );
+};
 
-      <div
-        className="md-content"
-        dangerouslySetInnerHTML={renderMarkdown(skill.content)}
-      />
-    </div>
-  )
-}
-
-export default AISkillDetail
+export default AISkillDetail;

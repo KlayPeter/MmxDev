@@ -1,300 +1,463 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { PROJECTS, BLOGS, NOTES, ICONS } from '../constants';
-import Card from '../components/Card';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Aperture,
+  ArrowRight,
+  ArrowUpRight,
+  Cube,
+  Flask,
+  PaperPlaneTilt,
+  PenNib,
+  Sparkle,
+} from '@phosphor-icons/react';
+import { HalftonePortrait } from '../components/HalftonePortrait';
+import { CrosshairDivider } from '../components/ArchitecturalFrame';
+import { SectionHeader } from '../components/SectionHeader';
+import { ArticleThumbnail } from '../components/ArticleThumbnail';
+import { NowSpinningShelf } from '../components/NowSpinningShelf';
+import { Bookshelf3D } from '../components/Bookshelf3D';
+import { BUILTIN_ARTICLES } from '../data/articles';
+import { PROJECTS } from '../data/projects';
+import { MOCK_MEDIA_PHOTOS } from '../data/media';
+import { EXPERIENCES, PROFILE_META } from '../data/experience';
+import { AI_SKILLS } from '../data/aiSkills';
+import { contentStore } from '../services/contentStore';
+import { playSound } from '../utils/sound';
+import { Memo } from '../types';
+
+function formatShortDate(dateStr: string): string {
+  const parts = dateStr.split('-');
+  if (parts.length !== 3) return dateStr;
+  return `${parts[0].slice(2)}/${parts[1]}/${parts[2]}`;
+}
 
 const Home: React.FC = () => {
-  const [roleIndex, setRoleIndex] = useState(0);
-  const roles = ["前端工程师", "AI应用开发", "全栈开发", "应届毕业生"];
+  const navigate = useNavigate();
+  const [memos, setMemos] = useState<Memo[]>(() => contentStore.getMemos());
+  const [quickMemo, setQuickMemo] = useState('');
+  const [draftArticles] = useState(() => contentStore.getDraftArticles());
+  const [userPhotos] = useState(() => contentStore.getUserPhotos());
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setRoleIndex((prev) => (prev + 1) % roles.length);
-    }, 2500);
-    return () => clearInterval(timer);
-  }, []);
+  const allArticles = [...draftArticles, ...BUILTIN_ARTICLES];
+  const allPhotos = [...userPhotos, ...MOCK_MEDIA_PHOTOS];
 
-  const techTags = ['React', 'Vue', 'Tailwind', 'web', 'LangChain', 'RAG', 'vibe coding'];
+  const handleQuickMemoSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = quickMemo.trim();
+    if (!text) return;
+    playSound('pop');
+    contentStore.saveMemo({
+      content: text,
+      category: '灵感',
+      tags: ['随手记'],
+    });
+    setMemos(contentStore.getMemos());
+    setQuickMemo('');
+  };
+
+  const summaryTiles = [
+    {
+      to: '/writing',
+      title: '写作',
+      metric: `${allArticles.length} 篇文章 · ${memos.length} 随手记`,
+      icon: <PenNib size={24} weight="duotone" aria-hidden="true" />,
+    },
+    {
+      to: '/media',
+      title: '影像',
+      metric: `${allPhotos.length} 帧瞬间`,
+      icon: <Aperture size={24} weight="duotone" aria-hidden="true" />,
+    },
+    {
+      to: '/projects',
+      title: '项目',
+      metric: `${PROJECTS.length} 个作品`,
+      icon: <Cube size={24} weight="duotone" aria-hidden="true" />,
+    },
+    {
+      to: '/lab',
+      title: '实验室',
+      metric: '3 个互动玩具',
+      icon: <Flask size={24} weight="duotone" aria-hidden="true" />,
+    },
+  ];
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-12 lg:py-20 overflow-hidden">
-      {/* 1. Hero Section */}
-      <section className="flex flex-col lg:flex-row items-center justify-between gap-16 lg:gap-24 mb-40 relative">
-        <div className="flex-1 text-center lg:text-left relative z-10">
-          <div className="inline-flex items-center px-4 py-2 rounded-full bg-blue-50 border border-blue-100 text-blue-600 text-xs font-black mb-8 backdrop-blur-sm">
-            <span className="w-2 h-2 rounded-full bg-blue-600 mr-3 animate-pulse"></span>
-            2026应届毕业生 · 求职中
+    <div className="pt-8 sm:pt-12 space-y-14">
+      {/* 1. Hero Section (cali.so signature 2-col layout + interactive Halftone Portrait) */}
+      <section className="flex flex-col-reverse sm:flex-row items-center sm:items-start justify-between gap-8 sm:gap-10">
+        <div className="flex-1 space-y-4 text-[14.5px] leading-[1.8] text-[var(--gray-10)]">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-[22px] sm:text-[25px] font-semibold tracking-[-0.025em] text-[var(--gray-12)] flex items-center gap-2">
+              <span>{PROFILE_META.name}</span>
+              <span className="font-mono text-[13px] font-normal text-[var(--gray-8)]">
+                / {PROFILE_META.handle}
+              </span>
+              <span
+                aria-hidden="true"
+                className="inline-grid grid-cols-2 gap-[2px] w-2.5 h-2.5 ml-0.5"
+              >
+                <span className="bg-[var(--signal)] rounded-[1px]" />
+                <span className="bg-[var(--gray-4)] rounded-[1px]" />
+                <span className="bg-[var(--gray-4)] rounded-[1px]" />
+                <span className="bg-[var(--gray-11)] rounded-[1px]" />
+              </span>
+            </h1>
           </div>
 
-          <h1 className="text-6xl md:text-8xl font-black text-slate-900 leading-tight mb-6 tracking-tighter">
-            你好，我是 <span className="text-blue-600">MMX</span> <br />
-            <span className="text-gradient-vibrant">{roles[roleIndex]}</span>
-          </h1>
-
-          <p className="text-xl text-slate-500 mb-10 max-w-xl mx-auto lg:mx-0 leading-relaxed font-medium">
-            应届毕业生，专注前端开发与AI应用，擅长React、Vue框架的前端开发和AI集成，正在寻找前端/全栈工程师岗位。
+          <p>
+            我是麦旻轩（KlayPeter），2026 应届软件工程毕业生，一名专注于
+            <strong className="font-semibold text-[var(--gray-12)]">前端工程</strong>
+            与
+            <strong className="font-semibold text-[var(--gray-12)]"> AI 应用开发</strong>
+            的全栈实践者，喜欢把交互细节打磨到刚刚好。
           </p>
 
-          <div className="flex flex-wrap justify-center lg:justify-start gap-3 mb-12">
-            {techTags.map((tag) => (
-              <span
-                key={tag}
-                className="px-4 py-1.5 bg-white/50 border border-slate-200 text-slate-600 text-[10px] font-bold rounded-full uppercase tracking-widest shadow-sm"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-6 justify-center lg:justify-start">
+          <p>
+            这里是我重新搭建的数字大本营：聚合了我的{' '}
             <Link
               to="/projects"
-              className="glow-button px-10 py-5 bg-slate-900 text-white font-black rounded-2xl shadow-xl transition-all text-sm"
+              onClick={() => playSound('tick')}
+              className="text-[var(--gray-12)] underline decoration-[var(--gray-5)] underline-offset-4 hover:decoration-[var(--signal)] transition-colors"
             >
-              查看项目
-            </Link>
-            <Link
-              to="/about"
-              className="px-10 py-5 bg-white/50 text-slate-900 font-black rounded-2xl border border-slate-200 backdrop-blur-md hover:bg-white transition-all text-sm"
-            >
-              关于我
-            </Link>
-          </div>
-        </div>
-
-        <div className="relative w-64 h-64 lg:w-96 lg:h-96">
-          <div className="absolute -inset-10 bg-gradient-to-tr from-blue-400/20 via-purple-400/20 to-rose-400/20 blur-[80px] opacity-70"></div>
-          <div className="relative h-full w-full rounded-[3rem] overflow-hidden shadow-2xl border-4 border-white rotate-3">
-            <img
-              src="https://picsum.photos/seed/vibecoder/600/600"
-              alt="Avatar"
-              className="w-full h-full object-cover"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 2. AI Skills Summary */}
-      <section className="mb-40">
-        <div className="text-center mb-16">
-          <h2 className="text-xs font-black text-blue-600 uppercase tracking-[0.4em] mb-4">
-            技术栈
-          </h2>
-          <h3 className="text-4xl font-black text-slate-900 tracking-tight">
-            核心技能
-          </h3>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {[
-            {
-              title: '前端开发',
-              desc: '熟练使用React、Vue、TypeScript、Tailwind CSS构建现代化Web应用。',
-              icon: ICONS.Vibe,
-              color: 'text-blue-600',
-              bg: 'bg-blue-50',
-            },
-            {
-              title: 'AI应用集成',
-              desc: '将LLM、RAG等AI能力集成到前端应用中，提升用户体验。',
-              icon: ICONS.RAG,
-              color: 'text-emerald-600',
-              bg: 'bg-emerald-50',
-            },
-            {
-              title: '全栈能力和vibe coding',
-              desc: '掌握Node.js后端开发,熟悉vibe coding开发流程，能够独立完成全栈项目。',
-              icon: ICONS.Prompt,
-              color: 'text-rose-600',
-              bg: 'bg-rose-50',
-            },
-          ].map((skill) => (
-            <Card
-              key={skill.title}
-              className="p-10 flex flex-col items-start hover:bg-white/80 transition-all"
-            >
-              <div
-                className={`w-14 h-14 ${skill.bg} ${skill.color} rounded-2xl flex items-center justify-center mb-6 shadow-sm`}
-              >
-                {skill.icon}
-              </div>
-              <h4 className="text-xl font-bold text-slate-900 mb-3">
-                {skill.title}
-              </h4>
-              <p className="text-slate-500 leading-relaxed font-medium">
-                {skill.desc}
-              </p>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      {/* 3. Featured Projects (3 Cards) */}
-      <section className="mb-40">
-        <div className="flex justify-between items-end mb-12">
-          <div>
-            <h2 className="text-xs font-black text-purple-600 uppercase tracking-[0.4em] mb-4">
               作品集
-            </h2>
-            <h3 className="text-4xl font-black text-slate-900 tracking-tight">
-              精选项目
-            </h3>
-          </div>
-          <Link
-            to="/projects"
-            className="text-blue-600 font-bold text-sm hover:underline tracking-tight"
-          >
-            查看全部 →
-          </Link>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-          {PROJECTS.slice(0, 3).map((project) => (
-            <Link key={project.id} to={`/project/${project.id}`}>
-              <Card className="p-0 overflow-hidden group h-full">
-                <div className="h-48 overflow-hidden relative">
-                  <img
-                    src={project.coverImage}
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                  />
-                </div>
-                <div className="p-8">
-                  <h4 className="text-xl font-bold text-slate-900 mb-3 group-hover:text-blue-600 transition-colors">
-                    {project.title}
-                  </h4>
-                  <p className="text-slate-500 text-sm leading-relaxed mb-6 line-clamp-2">
-                    {project.description}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {project.tags.slice(0, 2).map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-3 py-1 bg-slate-100 text-slate-500 text-[9px] font-black rounded-md uppercase tracking-widest"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </Card>
             </Link>
-          ))}
-        </div>
-      </section>
+            、随时可写的{' '}
+            <Link
+              to="/writing?tab=memos"
+              onClick={() => playSound('tick')}
+              className="text-[var(--gray-12)] underline decoration-[var(--gray-5)] underline-offset-4 hover:decoration-[var(--signal)] transition-colors"
+            >
+              博客与随手记
+            </Link>
+            、日常{' '}
+            <Link
+              to="/media"
+              onClick={() => playSound('tick')}
+              className="text-[var(--gray-12)] underline decoration-[var(--gray-5)] underline-offset-4 hover:decoration-[var(--signal)] transition-colors"
+            >
+              影像媒体
+            </Link>
+            ，以及持续折腾新奇玩意儿的{' '}
+            <Link
+              to="/lab"
+              onClick={() => playSound('tick')}
+              className="text-[var(--gray-12)] underline decoration-[var(--gray-5)] underline-offset-4 hover:decoration-[var(--signal)] transition-colors"
+            >
+              互动实验室
+            </Link>
+            。
+          </p>
 
-      {/* 4. Featured Blogs & Notes (Side by Side) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-20 mb-40">
-        {/* Featured Blogs */}
-        <section>
-          <div className="flex justify-between items-end mb-12">
-            <h3 className="text-3xl font-black text-slate-900 tracking-tight">
-              博客文章
-            </h3>
+          <p className="text-[13.5px] text-[var(--gray-8)]">
+            可以在{' '}
+            <a
+              href={PROFILE_META.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 text-[var(--gray-12)] hover:text-[var(--signal)] transition-colors"
+            >
+              <span>GitHub</span>
+              <ArrowUpRight size={12} aria-hidden="true" />
+            </a>
+            、
             <a
               href="https://klaypeter.github.io/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-slate-400 font-bold text-xs tracking-widest hover:text-blue-600 transition-colors"
+              className="inline-flex items-center gap-0.5 text-[var(--gray-12)] hover:text-[var(--signal)] transition-colors"
             >
-              查看更多
-            </a>
-          </div>
-          <div className="space-y-6">
-            {BLOGS.slice(0, 3).map((blog) => (
-              <a
-                key={blog.id}
-                href={blog.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block"
-              >
-                <Card className="p-6 hover:bg-white/80 transition-all cursor-pointer">
-                  <div className="flex gap-6 items-center">
-                    <div className="w-24 h-24 rounded-2xl overflow-hidden shrink-0">
-                      <img
-                        src={blog.coverImage}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div>
-                      <h4 className="text-lg font-bold text-slate-900 mb-2 leading-snug hover:text-blue-600 transition-colors">
-                        {blog.title}
-                      </h4>
-                      <p className="text-slate-500 text-xs font-medium">
-                        {blog.date} • {blog.tags[0]}
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              </a>
-            ))}
-          </div>
-        </section>
-
-        {/* Featured Notes */}
-        <section>
-          <div className="flex justify-between items-end mb-12">
-            <h3 className="text-3xl font-black text-slate-900 tracking-tight">
-              学习笔记
-            </h3>
+              <span>旧主博客</span>
+              <ArrowUpRight size={12} aria-hidden="true" />
+            </a>{' '}
+            和{' '}
             <a
               href="https://klaypeter.github.io/learning-share/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-slate-400 font-bold text-xs tracking-widest hover:text-blue-600 transition-colors"
+              className="inline-flex items-center gap-0.5 text-[var(--gray-12)] hover:text-[var(--signal)] transition-colors"
             >
-              查看全部
+              <span>学习知识库</span>
+              <ArrowUpRight size={12} aria-hidden="true" />
+            </a>{' '}
+            找到我，也可以发邮件至{' '}
+            <a
+              href={`mailto:${PROFILE_META.email}`}
+              className="font-mono text-[12.5px] text-[var(--gray-12)] hover:text-[var(--signal)] transition-colors"
+            >
+              {PROFILE_META.email}
             </a>
-          </div>
-          <div className="space-y-6">
-            {NOTES.slice(0, 3).map((note) => (
-              <a
-                key={note.id}
-                href={note.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block"
-              >
-                <Card className="p-8 border-none bg-slate-100/50 hover:bg-white transition-all shadow-none">
-                  <div className="flex justify-between items-start mb-4">
-                    <span className="px-2 py-0.5 bg-white text-blue-600 text-[8px] font-black rounded-md uppercase tracking-[0.2em] shadow-sm">
-                      {note.category}
-                    </span>
-                    <span className="text-slate-400 text-[10px] font-bold">
-                      {note.date}
-                    </span>
-                  </div>
-                  <h4 className="text-lg font-bold text-slate-900 mb-3">
-                    {note.title}
-                  </h4>
-                  <p className="text-slate-500 text-sm font-medium line-clamp-2">
-                    {note.summary}
-                  </p>
-                </Card>
-              </a>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      {/* CTA Section */}
-      <section className="text-center bg-slate-900 rounded-[4rem] p-20 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/20 blur-[100px]"></div>
-        <div className="relative z-10">
-          <h2 className="text-4xl md:text-5xl font-black text-white mb-8 tracking-tighter">
-            正在寻找工作机会
-          </h2>
-          <p className="text-slate-400 text-lg mb-12 max-w-lg mx-auto font-medium">
-            2025应届毕业生，期望前端工程师/AI应用开发/全栈工程师岗位，可随时到岗。
+            。
           </p>
-          <Link
-            to="/about"
-            className="inline-block px-12 py-5 bg-blue-600 text-white font-black rounded-2xl hover:bg-blue-500 transition-all shadow-2xl shadow-blue-900/50 text-sm"
-          >
-            了解更多
-          </Link>
+        </div>
+
+        {/* Right: Signature Interactive Halftone Dot-Matrix Portrait */}
+        <div className="shrink-0">
+          <HalftonePortrait size={212} />
         </div>
       </section>
+
+      {/* 2. Architectural Summary Cards Row (cali.so 3-col upgraded to 4-col with Lab) */}
+      <section aria-label="站点板块概览">
+        <div className="grid grid-cols-2 sm:grid-cols-4 border border-[var(--gray-4)] rounded-xl overflow-hidden bg-[var(--gray-1)] divide-x divide-y sm:divide-y-0 divide-[var(--gray-4)]">
+          {summaryTiles.map((tile) => (
+            <Link
+              key={tile.to}
+              to={tile.to}
+              onClick={() => playSound('click')}
+              className="calibration-frame group relative flex flex-col items-center justify-center text-center py-7 px-4 hover:bg-[var(--surface-1)] transition-colors"
+            >
+              <span className="calibration-corners" aria-hidden="true" />
+              <div className="w-12 h-12 rounded-xl border border-[var(--gray-4)] bg-[var(--gray-2)] flex items-center justify-center text-[var(--gray-10)] group-hover:text-[var(--signal)] group-hover:border-[var(--signal-border)] transition-colors mb-3.5 shadow-xs">
+                {tile.icon}
+              </div>
+              <div className="text-[14px] font-semibold text-[var(--gray-12)] tracking-tight">
+                {tile.title}
+              </div>
+              <div className="mt-1 font-mono-tabular text-[11px] text-[var(--gray-8)]">
+                {tile.metric}
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <CrosshairDivider />
+
+      {/* 3. Section 01: Experience & AI Engineering */}
+      <section>
+        <SectionHeader
+          index="01"
+          title="经历与实践"
+          subtitle="Experience & AI Engineering"
+          actionTo="/about"
+          actionLabel="完整简历"
+        />
+
+        <div className="divide-y divide-dashed divide-[var(--gray-4)]">
+          {EXPERIENCES.map((exp) => (
+            <div
+              key={exp.id}
+              className="py-4 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1.5 sm:gap-6"
+            >
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {exp.url ? (
+                    <a
+                      href={exp.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[14.5px] font-semibold text-[var(--gray-12)] hover:text-[var(--signal)] transition-colors"
+                    >
+                      <span>{exp.org}</span>
+                      <ArrowUpRight size={13} aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <span className="text-[14.5px] font-semibold text-[var(--gray-12)]">
+                      {exp.org}
+                    </span>
+                  )}
+                  {exp.badge && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--signal-soft)] text-[var(--signal)] border border-[var(--signal-border)]">
+                      {exp.badge}
+                    </span>
+                  )}
+                </div>
+                <div className="text-[13px] text-[var(--gray-8)]">{exp.role}</div>
+              </div>
+
+              <div className="font-mono-tabular text-[12px] text-[var(--gray-7)] shrink-0">
+                {exp.period}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Compact AI Skills Strip preserving all real AI essays */}
+        <div className="mt-5 pt-4 hairline-dashed-t">
+          <div className="flex items-center justify-between mb-3">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[var(--gray-7)]">
+              <Sparkle size={12} weight="fill" className="text-[var(--signal)]" aria-hidden="true" />
+              <span>AI 工程思考专栏</span>
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {AI_SKILLS.slice(0, 2).map((skill) => (
+              <Link
+                key={skill.id}
+                to={`/ai/${skill.id}`}
+                onClick={() => playSound('tick')}
+                className="group flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-[var(--gray-4)] bg-[var(--surface-1)] hover:border-[var(--gray-6)] transition-colors"
+              >
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium text-[var(--gray-12)] group-hover:text-[var(--signal)] transition-colors truncate">
+                    {skill.title}
+                  </div>
+                  <div className="text-[11px] font-mono text-[var(--gray-7)] truncate mt-0.5">
+                    {skill.badges.join(' · ')}
+                  </div>
+                </div>
+                <ArrowRight
+                  size={14}
+                  className="text-[var(--gray-7)] group-hover:text-[var(--signal)] group-hover:translate-x-0.5 transition-all shrink-0"
+                  aria-hidden="true"
+                />
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <CrosshairDivider />
+
+      {/* 4. Section 02: Writing & Quick Memo Composer */}
+      <section>
+        <SectionHeader
+          index="02"
+          title="写作与随手记"
+          subtitle="Articles & Quick Memos"
+          actionTo="/writing"
+          actionLabel="全部文章与手记"
+        />
+
+        {/* Top 5 Articles with halftone square thumb + dotted horizontal leader + YY/MM/DD */}
+        <div className="space-y-2.5">
+          {allArticles.slice(0, 5).map((article) => (
+            <Link
+              key={article.id}
+              to={`/writing/${article.slug}`}
+              onClick={() => playSound('tick')}
+              className="group flex items-center gap-3 py-1.5 rounded-lg hover:bg-[var(--surface-1)] px-2 -mx-2 transition-colors"
+            >
+              <ArticleThumbnail variant={article.thumbVariant} className="w-8 h-8" />
+              <span className="text-[14px] font-medium text-[var(--gray-12)] group-hover:text-[var(--signal)] transition-colors truncate">
+                {article.title}
+              </span>
+              {article.isArchive && (
+                <span className="hidden sm:inline-block shrink-0 px-1.5 py-0.5 rounded text-[10px] font-mono border border-[var(--gray-4)] bg-[var(--gray-2)] text-[var(--gray-8)]">
+                  归档
+                </span>
+              )}
+              {article.isMock && (
+                <span className="hidden sm:inline-block shrink-0 px-1.5 py-0.5 rounded text-[10px] font-mono border border-[var(--signal-border)] bg-[var(--signal-soft)] text-[var(--signal)]">
+                  Mock
+                </span>
+              )}
+              <span
+                aria-hidden="true"
+                className="flex-1 min-w-6 h-3 dotted-leader opacity-75"
+              />
+              <span className="font-mono-tabular text-[12px] text-[var(--gray-7)] shrink-0">
+                {formatShortDate(article.date)}
+              </span>
+            </Link>
+          ))}
+        </div>
+
+        {/* Inline Quick Memo Box (随手写、随手记录 right on Homepage!) */}
+        <div className="mt-6 rounded-xl border border-[var(--gray-4)] bg-[var(--surface-1)] p-3.5 sm:p-4 space-y-3">
+          <form onSubmit={handleQuickMemoSubmit} className="flex items-center gap-2">
+            <input
+              type="text"
+              value={quickMemo}
+              onChange={(e) => setQuickMemo(e.target.value)}
+              placeholder="随手记一条灵感、踩坑或当下心情...（支持 Markdown，回车即存）"
+              className="flex-1 bg-[var(--gray-1)] border border-[var(--gray-4)] focus:border-[var(--signal)] rounded-lg px-3 py-2 text-[13px] text-[var(--gray-12)] placeholder:text-[var(--gray-7)] focus:outline-none transition-colors"
+            />
+            <button
+              type="submit"
+              disabled={!quickMemo.trim()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--gray-12)] text-[var(--gray-1)] disabled:opacity-40 text-[12px] font-medium hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+            >
+              <PaperPlaneTilt size={14} weight="fill" aria-hidden="true" />
+              <span>记录</span>
+            </button>
+          </form>
+
+          {/* Latest 2 Memos Preview */}
+          <div className="space-y-2">
+            {memos.slice(0, 2).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  playSound('tick');
+                  navigate('/writing?tab=memos');
+                }}
+                className="w-full text-left flex items-start justify-between gap-3 px-2.5 py-2 rounded-lg hover:bg-[var(--gray-2)] transition-colors cursor-pointer"
+              >
+                <div className="text-[12.5px] text-[var(--gray-10)] line-clamp-1">
+                  <span className="font-mono text-[10.5px] text-[var(--signal)] mr-2">
+                    [{m.category}]
+                  </span>
+                  {m.content.replace(/[*`#]/g, '')}
+                </div>
+                <span className="font-mono-tabular text-[11px] text-[var(--gray-7)] shrink-0">
+                  {new Date(m.createdAt).toLocaleDateString('zh-CN', {
+                    month: '2-digit',
+                    day: '2-digit',
+                  })}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <CrosshairDivider />
+
+      {/* 5. Section 03: Media Preview & Now Spinning Vinyl Shelf */}
+      <section className="space-y-6">
+        <SectionHeader
+          index="03"
+          title="影像与循环播放中"
+          subtitle="Media Moments & Vinyl Shelf"
+          actionTo="/media"
+          actionLabel="进入影像画廊"
+        />
+
+        {/* 3-Photo Preview Strip with Calibration Viewfinder Corners */}
+        <div className="grid grid-cols-3 gap-3">
+          {allPhotos.slice(0, 3).map((photo) => (
+            <Link
+              key={photo.id}
+              to="/media"
+              onClick={() => playSound('tick')}
+              className="calibration-frame group relative aspect-[4/3] rounded-xl overflow-hidden border border-[var(--gray-4)] bg-[var(--gray-2)]"
+            >
+              <span className="calibration-corners" aria-hidden="true" />
+              <img
+                src={photo.imageUrl}
+                alt={photo.title}
+                loading="lazy"
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/70 via-black/25 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="text-[11px] font-medium text-white truncate">{photo.title}</div>
+                <div className="font-mono text-[9.5px] text-white/75 truncate">{photo.location}</div>
+              </div>
+            </Link>
+          ))}
+        </div>
+
+        <NowSpinningShelf />
+      </section>
+
+      <CrosshairDivider />
+
+      {/* 6. Section 04: 3D Bookshelf */}
+      <section>
+        <SectionHeader
+          index="04"
+          title="珍藏书架"
+          subtitle="Selected Reading · 点击书脊展开"
+          actionTo="/lab"
+          actionLabel="去实验室逛逛"
+        />
+        <Bookshelf3D />
+      </section>
     </div>
-  )
+  );
 };
 
 export default Home;
