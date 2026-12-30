@@ -58,12 +58,27 @@ const RulerArc: React.FC<{ position: 'top' | 'bottom' }> = ({ position }) => {
   );
 };
 
-export const CrosshairDivider: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div aria-hidden="true" className={`relative w-full h-px hairline-dashed-t ${className}`}>
-    <span className="absolute -left-[4.5px] -top-[7px] text-[10px] font-mono leading-none text-[var(--gray-6)] select-none">
+export const CrosshairDivider: React.FC<{ className?: string; fullBleed?: boolean }> = ({
+  className = '',
+  fullBleed = true,
+}) => (
+  <div
+    aria-hidden="true"
+    className={`relative w-full h-px ${
+      fullBleed ? 'full-bleed-dashed' : 'hairline-dashed-t'
+    } ${className}`}
+  >
+    {/* Crosshairs align precisely with the outer architectural column rails */}
+    <span className="hidden sm:inline-block absolute -left-[32.5px] -top-[6.5px] text-[10px] font-mono leading-none text-[var(--gray-6)] select-none bg-[var(--gray-1)] px-[1px]">
       +
     </span>
-    <span className="absolute -right-[4.5px] -top-[7px] text-[10px] font-mono leading-none text-[var(--gray-6)] select-none">
+    <span className="hidden sm:inline-block absolute -right-[32.5px] -top-[6.5px] text-[10px] font-mono leading-none text-[var(--gray-6)] select-none bg-[var(--gray-1)] px-[1px]">
+      +
+    </span>
+    <span className="sm:hidden absolute -left-[4.5px] -top-[6.5px] text-[10px] font-mono leading-none text-[var(--gray-6)] select-none">
+      +
+    </span>
+    <span className="sm:hidden absolute -right-[4.5px] -top-[6.5px] text-[10px] font-mono leading-none text-[var(--gray-6)] select-none">
       +
     </span>
   </div>
@@ -96,7 +111,10 @@ export const ArchitecturalFrame: React.FC<{ children: React.ReactNode }> = ({ ch
   const { showGridRails, setCommandOpen } = usePreferences();
 
   return (
-    <div className="relative min-h-dvh flex flex-col bg-[var(--gray-1)] text-[var(--gray-12)]">
+    <div className="relative min-h-dvh flex flex-col bg-[var(--gray-1)] text-[var(--gray-12)] overflow-x-clip">
+      {/* Subtle Paper Grain Texture Overlay */}
+      <div aria-hidden="true" className="paper-grain" />
+
       {/* Subtle Top Protractor Arc */}
       {showGridRails && <RulerArc position="top" />}
 

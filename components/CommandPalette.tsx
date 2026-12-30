@@ -10,6 +10,7 @@ import {
   Moon,
   NotePencil,
   PenNib,
+  Sparkle,
   SpeakerHigh,
   Sun,
   UserCircle,
@@ -18,6 +19,7 @@ import { NativeDialog } from './NativeDialog';
 import { usePreferences } from '../context/PreferencesContext';
 import { BUILTIN_ARTICLES } from '../data/articles';
 import { PROJECTS } from '../data/projects';
+import { MY_INSTALLED_SKILLS } from '../data/labSkills';
 import { contentStore } from '../services/contentStore';
 import { playSound } from '../utils/sound';
 
@@ -38,6 +40,7 @@ export const CommandPalette: React.FC = () => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     if (commandOpen) {
@@ -55,6 +58,7 @@ export const CommandPalette: React.FC = () => {
     };
 
     const drafts = contentStore.getDraftArticles();
+    const memos = contentStore.getMemos();
     const allArticles = [...drafts, ...BUILTIN_ARTICLES];
 
     const navActions: CommandAction[] = [
@@ -79,11 +83,20 @@ export const CommandPalette: React.FC = () => {
       {
         id: 'nav-writing',
         group: '导航',
-        title: '写作与随手记',
+        title: '技术博客（含全部历史博文）',
         subtitle: 'G W',
         icon: <PenNib size={15} />,
-        keywords: 'blog writing 博客 写作 文章',
+        keywords: 'blog writing 博客 技术 文章',
         run: closeAnd(() => navigate('/writing')),
+      },
+      {
+        id: 'nav-writing-life',
+        group: '导航',
+        title: '生活写作与随笔',
+        subtitle: '成长思考与日常记录',
+        icon: <PenNib size={15} />,
+        keywords: 'life essay 生活 写作 随笔 日记',
+        run: closeAnd(() => navigate('/writing?tab=life')),
       },
       {
         id: 'nav-media',
@@ -106,11 +119,29 @@ export const CommandPalette: React.FC = () => {
       {
         id: 'nav-lab',
         group: '导航',
-        title: '新奇互动实验室',
-        subtitle: 'G L · 3D / 点阵 / 音效',
+        title: '新奇互动实验室（地球仪 / 落沙 / 4D）',
+        subtitle: 'G L · 5 个可玩实验',
         icon: <Flask size={15} />,
-        keywords: 'lab playground 3d halftone 实验 玩具',
+        keywords: 'lab playground 3d globe sand halftone 实验 玩具 地球仪 落沙',
         run: closeAnd(() => navigate('/lab')),
+      },
+      {
+        id: 'nav-lab-skills',
+        group: '导航',
+        title: '我的常用 Skill 装备库 & 开源排行榜',
+        subtitle: 'GitHub 实时 Stars 榜单',
+        icon: <Flask size={15} />,
+        keywords: 'skill skills 排行榜 leaderboard claude antigravity 装备库',
+        run: closeAnd(() => navigate('/lab?tab=skills')),
+      },
+      {
+        id: 'nav-lab-radar',
+        group: '导航',
+        title: '每日技术热点雷达（HN / GitHub / Dev.to）',
+        subtitle: '免 Key 免费实时热点',
+        icon: <Flask size={15} />,
+        keywords: 'hot radar news trending hacker news github devto 热点 雷达',
+        run: closeAnd(() => navigate('/lab?tab=radar')),
       },
       {
         id: 'nav-about',
@@ -153,7 +184,7 @@ export const CommandPalette: React.FC = () => {
 
     const articleActions: CommandAction[] = allArticles.map((a) => ({
       id: `art-${a.id}`,
-      group: '文章',
+      group: a.section === 'life' ? '生活写作' : '技术博客',
       title: a.title,
       subtitle: `${a.date} · ${a.category}`,
       icon: <PenNib size={15} />,
@@ -161,8 +192,31 @@ export const CommandPalette: React.FC = () => {
       run: closeAnd(() => navigate(`/writing/${a.slug}`)),
     }));
 
-    return [...navActions, ...projectActions, ...articleActions];
-  }, [navigate, resolvedTheme, setCommandOpen, setSound, setTheme, soundEnabled]);
+    const skillActions: CommandAction[] = MY_INSTALLED_SKILLS.map((s) => ({
+      id: `skill-${s.id}`,
+      group: '常用 Skill',
+      title: s.name,
+      subtitle: `${s.category} · ${s.summary.slice(0, 32)}`,
+      icon: <Sparkle size={15} />,
+      keywords: `${s.name} ${s.category} ${s.summary} ${s.platforms.join(' ')} skill`,
+      run: closeAnd(() => navigate('/lab?tab=skills')),
+    }));
+
+    const memoActions: CommandAction[] = memos.slice(0, 20).map((m) => {
+      const clean = m.content.replace(/[#*`>\n]+/g, ' ').trim();
+      return {
+        id: `memo-${m.id}`,
+        group: '随手记',
+        title: clean.length > 42 ? `${clean.slice(0, 42)}...` : clean,
+        subtitle: `${m.category} · ${m.tags.map((t) => `#${t}`).join(' ')}`,
+        icon: <NotePencil size={15} />,
+        keywords: `${clean} ${m.category} ${m.tags.join(' ')} memo 随手记`,
+        run: closeAnd(() => navigate('/writing?tab=memos')),
+      };
+    });
+
+    return [...navActions, ...projectActions, ...articleActions, ...skillActions, ...memoActions];
+  }, [commandOpen, navigate, resolvedTheme, setCommandOpen, setSound, setTheme, soundEnabled]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -178,6 +232,13 @@ export const CommandPalette: React.FC = () => {
   useEffect(() => {
     setSelectedIndex(0);
   }, [query]);
+
+  useEffect(() => {
+    const activeEl = itemRefs.current[selectedIndex];
+    if (activeEl) {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }, [selectedIndex, filtered.length]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -225,6 +286,9 @@ export const CommandPalette: React.FC = () => {
               return (
                 <button
                   key={item.id}
+                  ref={(el) => {
+                    itemRefs.current[idx] = el;
+                  }}
                   type="button"
                   onMouseEnter={() => setSelectedIndex(idx)}
                   onClick={item.run}

@@ -1,13 +1,20 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Sparkle } from '@phosphor-icons/react';
 import { AI_SKILLS } from '../data/aiSkills';
 import { SafeMarkdown } from '../components/SafeMarkdown';
+import { ScrollSpyToc } from '../components/ScrollSpyToc';
+import { extractTocHeadings } from '../utils/sanitize';
 import { playSound } from '../utils/sound';
 
 const AISkillDetail: React.FC = () => {
   const { id } = useParams();
+  const [renderTick, setRenderTick] = useState(0);
   const skill = AI_SKILLS.find((s) => s.id === id);
+  const headings = useMemo(
+    () => (skill ? extractTocHeadings(skill.content) : []),
+    [skill]
+  );
 
   if (!skill) {
     return (
@@ -60,7 +67,11 @@ const AISkillDetail: React.FC = () => {
         </div>
       </header>
 
-      <SafeMarkdown markdown={skill.content} />
+      <ScrollSpyToc headings={headings} renderTick={renderTick} />
+      <SafeMarkdown
+        markdown={skill.content}
+        onRendered={() => setRenderTick((t) => t + 1)}
+      />
     </article>
   );
 };

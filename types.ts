@@ -21,6 +21,8 @@ export interface Project {
   iconKind?: 'ai' | 'chat' | 'cloud' | 'cms' | 'nav' | 'grid';
 }
 
+export type ArticleSection = 'blog' | 'life';
+
 export interface Article {
   id: string;
   slug: string;
@@ -28,16 +30,21 @@ export interface Article {
   summary: string;
   date: string; // YYYY-MM-DD
   year: string;
+  section: ArticleSection;
   category: string;
   tags: string[];
   content: string;
   readingMinutes?: number;
+  mood?: string;
+  location?: string;
   repoUrl?: string;
   liveUrl?: string;
   localPath?: string;
   isArchive?: boolean;
+  fromLegacy?: boolean;
   isMock?: boolean;
   isLocalDraft?: boolean;
+  globKey?: string;
   thumbVariant?: 'dots' | 'grid' | 'waves' | 'blocks' | 'rings' | 'prism';
 }
 

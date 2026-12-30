@@ -13,6 +13,8 @@ import { NativeDialog } from '../components/NativeDialog';
 import { NowSpinningShelf } from '../components/NowSpinningShelf';
 import { CrosshairDivider } from '../components/ArchitecturalFrame';
 import { SectionHeader } from '../components/SectionHeader';
+import { SegmentedTabs } from '../components/SegmentedTabs';
+import { useToast } from '../context/ToastContext';
 import { MOCK_MEDIA_PHOTOS } from '../data/media';
 import { contentStore } from '../services/contentStore';
 import { MediaCategory, MediaPhoto } from '../types';
@@ -28,6 +30,7 @@ const CATEGORIES: MediaCategory[] = [
 ];
 
 const Media: React.FC = () => {
+  const { showToast } = useToast();
   const [userPhotos, setUserPhotos] = useState<MediaPhoto[]>(() => contentStore.getUserPhotos());
   const [category, setCategory] = useState<MediaCategory>('全部');
   const [activePhotoIndex, setActivePhotoIndex] = useState<number | null>(null);
@@ -101,11 +104,13 @@ const Media: React.FC = () => {
       aspect: 'landscape',
       accentColor: '#d55c13',
     });
+    const savedTitle = title.trim();
     setUserPhotos(contentStore.getUserPhotos());
     setAddModalOpen(false);
     setTitle('');
     setCaption('');
     setImageUrl('');
+    showToast({ text: `已将《${savedTitle}》保存到影像画廊`, tone: 'success' });
   };
 
   return (
@@ -129,27 +134,20 @@ const Media: React.FC = () => {
         }
       />
 
-      {/* Category Filter Pills */}
-      <div className="flex flex-wrap items-center gap-1.5 mb-8">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => {
-              playSound('tick');
-              setCategory(cat);
-              setActivePhotoIndex(null);
-            }}
-            className={`px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-              category === cat
-                ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
-                : 'border border-[var(--gray-4)] bg-[var(--gray-2)] text-[var(--gray-8)] hover:text-[var(--gray-12)]'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
+      {/* Spring-Sliding Category Filter Pills */}
+      <SegmentedTabs
+        layoutId="media-cat-tabs"
+        ariaLabel="影像分类筛选"
+        variant="pills"
+        sound="tick"
+        className="mb-8"
+        value={category}
+        onChange={(next) => {
+          setCategory(next);
+          setActivePhotoIndex(null);
+        }}
+        items={CATEGORIES.map((cat) => ({ id: cat, label: cat }))}
+      />
 
       {/* Editorial Photography Grid with Calibration Viewfinder Brackets */}
       <div className="columns-1 sm:columns-2 gap-4 space-y-4">
@@ -301,9 +299,18 @@ const Media: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
+                      const deleted = activePhoto;
                       playSound('click');
-                      setUserPhotos(contentStore.deleteUserPhoto(activePhoto.id));
+                      setUserPhotos(contentStore.deleteUserPhoto(deleted.id));
                       setActivePhotoIndex(null);
+                      showToast({
+                        text: `已删除本地影像《${deleted.title}》`,
+                        actionLabel: '撤销',
+                        onAction: () => {
+                          setUserPhotos(contentStore.restoreUserPhoto(deleted));
+                          showToast({ text: `已恢复影像《${deleted.title}》`, tone: 'success', durationMs: 2000 });
+                        },
+                      });
                     }}
                     className="mt-1 inline-flex items-center gap-1 text-red-500 hover:underline cursor-pointer"
                   >

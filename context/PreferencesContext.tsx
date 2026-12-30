@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { ThemePreference } from '../types';
-import { setSoundEnabled } from '../utils/sound';
+import { ambientPlayer, playSound, setSoundEnabled } from '../utils/sound';
 
 const SCHEME_STORAGE_KEY = 'color-scheme';
 const SOUND_STORAGE_KEY = 'mmxdev:sound';
@@ -16,6 +16,12 @@ interface PreferencesContextValue {
   setShowGridRails: (show: boolean) => void;
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
+  // Persistent Cross-Page Ambient Vinyl Player
+  ambientTrackIdx: number;
+  isAmbientPlaying: boolean;
+  selectAmbientTrack: (idx: number) => void;
+  toggleAmbientPlay: (idx?: number) => void;
+  stopAmbient: () => void;
 }
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
@@ -69,6 +75,53 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ c
   });
   const [commandOpen, setCommandOpen] = useState(false);
 
+  // Persistent Cross-Page Ambient Vinyl Player
+  const [ambientTrackIdx, setAmbientTrackIdx] = useState(0);
+  const [isAmbientPlaying, setIsAmbientPlaying] = useState(false);
+
+  const selectAmbientTrack = useCallback(
+    (idx: number) => {
+      playSound('click');
+      setAmbientTrackIdx(idx);
+      if (isAmbientPlaying) {
+        ambientPlayer.start(idx);
+      }
+    },
+    [isAmbientPlaying]
+  );
+
+  const toggleAmbientPlay = useCallback(
+    (idx?: number) => {
+      const targetIdx = idx ?? ambientTrackIdx;
+      if (idx !== undefined && idx !== ambientTrackIdx) {
+        setAmbientTrackIdx(idx);
+        ambientPlayer.start(idx);
+        setIsAmbientPlaying(true);
+        return;
+      }
+      if (isAmbientPlaying) {
+        ambientPlayer.stop();
+        setIsAmbientPlaying(false);
+        playSound('tick');
+      } else {
+        ambientPlayer.start(targetIdx);
+        setIsAmbientPlaying(true);
+      }
+    },
+    [ambientTrackIdx, isAmbientPlaying]
+  );
+
+  const stopAmbient = useCallback(() => {
+    ambientPlayer.stop();
+    setIsAmbientPlaying(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      ambientPlayer.stop();
+    };
+  }, []);
+
   const resolvedTheme: 'light' | 'dark' = theme === 'system' ? systemTheme : theme;
 
   const setTheme = useCallback((next: ThemePreference) => {
@@ -112,7 +165,6 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ c
     applySchemeToDocument(theme);
   }, [theme, systemTheme]);
 
-  // Follow OS scheme changes without ever clearing explicit user override
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = (e: MediaQueryListEvent) => setSystemTheme(e.matches ? 'dark' : 'light');
@@ -120,7 +172,6 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Sync color-scheme across browser tabs via storage event
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === SCHEME_STORAGE_KEY) {
@@ -145,6 +196,11 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setShowGridRails,
         commandOpen,
         setCommandOpen,
+        ambientTrackIdx,
+        isAmbientPlaying,
+        selectAmbientTrack,
+        toggleAmbientPlay,
+        stopAmbient,
       }}
     >
       {children}

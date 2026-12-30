@@ -1,8 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'motion/react';
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  useReducedMotion,
+  MotionValue,
+} from 'motion/react';
 import {
   Aperture,
+  ArrowUp,
   Command,
   Cube,
   Desktop,
@@ -17,6 +26,7 @@ import {
   UserCircle,
 } from '@phosphor-icons/react';
 import { usePreferences } from '../context/PreferencesContext';
+import { VINYL_TRACKS } from '../data/media';
 import { playSound } from '../utils/sound';
 import { ThemePreference } from '../types';
 
@@ -47,7 +57,7 @@ const DOCK_ITEMS: DockItem[] = [
   {
     id: 'writing',
     to: '/writing',
-    label: '写作 & 随手记',
+    label: '博客 · 写作 · 随手记',
     chord: 'W',
     match: (p) => p.startsWith('/writing') || p.startsWith('/ai'),
     icon: <PenNib size={18} weight="regular" aria-hidden="true" />,
@@ -86,6 +96,113 @@ const DOCK_ITEMS: DockItem[] = [
   },
 ];
 
+interface MagneticDockSlotProps {
+  mouseX: MotionValue<number>;
+  label: string;
+  chord?: string;
+  shortcutLabel?: string;
+  isActive?: boolean;
+  isPressed?: boolean;
+  showTooltip: boolean;
+  onHoverChange: (hovered: boolean) => void;
+  onClick: () => void;
+  children: React.ReactNode;
+}
+
+const MagneticDockSlot: React.FC<MagneticDockSlotProps> = ({
+  mouseX,
+  label,
+  chord,
+  shortcutLabel,
+  isActive = false,
+  isPressed = false,
+  showTooltip,
+  onHoverChange,
+  onClick,
+  children,
+}) => {
+  const ref = useRef<HTMLButtonElement>(null);
+  const reduced = useReducedMotion();
+
+  const distance = useTransform(mouseX, (val: number) => {
+    const bounds = ref.current?.getBoundingClientRect();
+    if (!bounds || val === Infinity) return 200;
+    return val - (bounds.left + bounds.width / 2);
+  });
+
+  const rawScale = useTransform(distance, [-95, 0, 95], [1, 1.22, 1]);
+  const rawY = useTransform(distance, [-95, 0, 95], [0, -3.5, 0]);
+  const scale = useSpring(rawScale, { stiffness: 420, damping: 26, mass: 0.4 });
+  const y = useSpring(rawY, { stiffness: 420, damping: 26, mass: 0.4 });
+
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => {
+        onHoverChange(true);
+        playSound('tick');
+      }}
+      onMouseLeave={() => onHoverChange(false)}
+    >
+      <AnimatePresence>
+        {showTooltip && (
+          <motion.div
+            initial={{ opacity: 0, y: 6, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.94 }}
+            transition={{ duration: 0.14 }}
+            className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute -top-11 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-lg dock-glass text-[11px] font-medium text-[var(--gray-12)]"
+          >
+            <span>{label}</span>
+            {chord && (
+              <>
+                <kbd className="keycap">G</kbd>
+                <kbd className="keycap">{chord}</kbd>
+              </>
+            )}
+            {shortcutLabel && <kbd className="keycap">{shortcutLabel}</kbd>}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <motion.button
+        ref={ref}
+        type="button"
+        aria-label={label}
+        aria-current={isActive ? 'page' : undefined}
+        aria-expanded={isPressed || undefined}
+        onClick={onClick}
+        style={reduced ? undefined : { scale, y }}
+        whileTap={reduced ? undefined : { scale: 0.94 }}
+        className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
+          isPressed
+            ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
+            : isActive
+            ? 'text-[var(--gray-12)]'
+            : 'text-[var(--gray-8)] hover:text-[var(--gray-12)]'
+        }`}
+      >
+        {/* Sliding active pill capsule behind current route */}
+        {isActive && !isPressed && (
+          <motion.span
+            layoutId="dock-active-pill"
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            className="absolute inset-0.5 rounded-full bg-[var(--gray-3)] border border-[var(--gray-4)] z-0"
+          />
+        )}
+        <span className="relative z-10 flex items-center justify-center">{children}</span>
+        {isActive && (
+          <motion.span
+            layoutId="dock-active-indicator"
+            transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+            className="absolute -bottom-0.5 w-1.5 h-1.5 rounded-full bg-[var(--signal)] z-20"
+          />
+        )}
+      </motion.button>
+    </div>
+  );
+};
+
 export const FloatingDock: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -97,14 +214,32 @@ export const FloatingDock: React.FC = () => {
     showGridRails,
     setShowGridRails,
     setCommandOpen,
+    isAmbientPlaying,
+    ambientTrackIdx,
+    toggleAmbientPlay,
   } = usePreferences();
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [gPending, setGPending] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [showBackTop, setShowBackTop] = useState(false);
   const prefsRef = useRef<HTMLDivElement>(null);
+  const mouseX = useMotionValue(Infinity);
 
-  // Close preferences popover on outside click or Esc
+  // Track real scroll progress for dynamic Dock Back-to-Top progress ring
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setShowBackTop(y > 360);
+      setScrollProgress(max > 0 ? Math.min(1, Math.max(0, y / max)) : 0);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [location.pathname]);
+
   useEffect(() => {
     if (!prefsOpen) return;
     const onDown = (e: MouseEvent) => {
@@ -123,7 +258,6 @@ export const FloatingDock: React.FC = () => {
     };
   }, [prefsOpen]);
 
-  // Global keyboard shortcuts: Cmd/Ctrl+K and G -> H/W/P/J/L/A
   useEffect(() => {
     let timer: number | undefined;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -178,8 +312,10 @@ export const FloatingDock: React.FC = () => {
   ];
 
   return (
-    <div ref={prefsRef} className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40">
-      {/* Subtle G-chord indicator pill */}
+    <div
+      ref={prefsRef}
+      className="fixed bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-1rem)]"
+    >
       <AnimatePresence>
         {gPending && (
           <motion.div
@@ -194,7 +330,7 @@ export const FloatingDock: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Preferences Popover directly above right side of dock (cali.so signature) */}
+      {/* Preferences Popover */}
       <AnimatePresence>
         {prefsOpen && (
           <motion.div
@@ -204,7 +340,7 @@ export const FloatingDock: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.96 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute bottom-[calc(100%+12px)] right-0 w-[268px] rounded-2xl dock-glass p-3.5 space-y-3"
+            className="absolute bottom-[calc(100%+12px)] right-0 w-[264px] max-w-[calc(100vw-1.5rem)] rounded-2xl dock-glass p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between pb-2 hairline-dashed-b">
               <span className="text-[12px] font-semibold tracking-tight text-[var(--gray-12)]">
@@ -213,7 +349,6 @@ export const FloatingDock: React.FC = () => {
               <span className="font-mono text-[10px] text-[var(--gray-7)]">PREFERENCES</span>
             </div>
 
-            {/* Appearance 3-State Segmented Control */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-medium text-[var(--gray-8)]">外观主题</div>
               <div
@@ -247,7 +382,6 @@ export const FloatingDock: React.FC = () => {
               </div>
             </div>
 
-            {/* Sound Toggle */}
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium text-[var(--gray-8)]">交互音效</span>
               <div className="inline-flex gap-1 p-0.5 rounded-lg bg-[var(--gray-3)] border border-[var(--gray-4)]">
@@ -281,7 +415,6 @@ export const FloatingDock: React.FC = () => {
               </div>
             </div>
 
-            {/* Architectural Grid Rails Toggle */}
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium text-[var(--gray-8)]">建筑标尺网格</span>
               <div className="inline-flex gap-1 p-0.5 rounded-lg bg-[var(--gray-3)] border border-[var(--gray-4)]">
@@ -320,155 +453,154 @@ export const FloatingDock: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Main Floating Frosted-Glass Pill Dock */}
+      {/* Main Floating Frosted-Glass Pill Dock with macOS Magnetic Spring Scaling */}
       <nav
         aria-label="主导航"
-        className="dock-glass rounded-full px-2 py-1.5 flex items-center gap-0.5 sm:gap-1"
+        onMouseMove={(e) => {
+          if (window.matchMedia?.('(hover: hover)').matches) {
+            mouseX.set(e.clientX);
+          }
+        }}
+        onMouseLeave={() => mouseX.set(Infinity)}
+        className="dock-glass rounded-full px-1.5 sm:px-2.5 py-1.5 flex items-center gap-0.5 sm:gap-1"
       >
         {DOCK_ITEMS.map((item, idx) => {
           const isActive = item.match(location.pathname);
-          const isHovered = hoveredId === item.id;
           return (
             <React.Fragment key={item.id}>
-              <div
-                className="relative"
-                onMouseEnter={() => {
-                  setHoveredId(item.id);
-                  playSound('tick');
+              <MagneticDockSlot
+                mouseX={mouseX}
+                label={item.label}
+                chord={item.chord}
+                isActive={isActive}
+                showTooltip={hoveredId === item.id && !prefsOpen}
+                onHoverChange={(h) => setHoveredId(h ? item.id : null)}
+                onClick={() => {
+                  playSound('click');
+                  setPrefsOpen(false);
+                  navigate(item.to);
                 }}
-                onMouseLeave={() => setHoveredId(null)}
               >
-                {/* Hover Tooltip with Keycap Shortcut */}
-                <AnimatePresence>
-                  {isHovered && !prefsOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6, scale: 0.94 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 4, scale: 0.94 }}
-                      transition={{ duration: 0.14 }}
-                      className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-lg dock-glass text-[11px] font-medium text-[var(--gray-12)]"
-                    >
-                      <span>{item.label}</span>
-                      <kbd className="keycap">G</kbd>
-                      <kbd className="keycap">{item.chord}</kbd>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                <button
-                  type="button"
-                  aria-label={item.label}
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => {
-                    playSound('click');
-                    setPrefsOpen(false);
-                    navigate(item.to);
-                  }}
-                  className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--signal)] ${
-                    isActive
-                      ? 'text-[var(--gray-12)] bg-[var(--gray-3)]'
-                      : 'text-[var(--gray-8)] hover:text-[var(--gray-12)] hover:bg-[var(--gray-2)]'
-                  }`}
-                >
-                  {item.icon}
-                  {isActive && (
-                    <motion.span
-                      layoutId="dock-active-indicator"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute -bottom-0.5 w-1.5 h-1.5 rounded-full bg-[var(--signal)]"
-                    />
-                  )}
-                </button>
-              </div>
+                {item.icon}
+              </MagneticDockSlot>
               {idx === 0 && (
                 <div
                   aria-hidden="true"
-                  className="w-px h-5 bg-[var(--gray-4)] mx-0.5 sm:mx-1"
+                  className="hidden sm:block w-px h-5 bg-[var(--gray-4)] mx-0.5"
                 />
               )}
             </React.Fragment>
           );
         })}
 
-        {/* Divider before utility controls */}
-        <div aria-hidden="true" className="w-px h-5 bg-[var(--gray-4)] mx-0.5 sm:mx-1" />
+        <div aria-hidden="true" className="w-px h-4 sm:h-5 bg-[var(--gray-4)] mx-0.5" />
 
-        {/* Command Palette Button */}
-        <div
-          className="relative"
-          onMouseEnter={() => {
-            setHoveredId('cmd');
-            playSound('tick');
+        <MagneticDockSlot
+          mouseX={mouseX}
+          label="搜索与命令"
+          shortcutLabel="⌘K"
+          showTooltip={hoveredId === 'cmd' && !prefsOpen}
+          onHoverChange={(h) => setHoveredId(h ? 'cmd' : null)}
+          onClick={() => {
+            playSound('pop');
+            setPrefsOpen(false);
+            setCommandOpen(true);
           }}
-          onMouseLeave={() => setHoveredId(null)}
         >
-          <AnimatePresence>
-            {hoveredId === 'cmd' && !prefsOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: 6, scale: 0.94 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 4, scale: 0.94 }}
-                transition={{ duration: 0.14 }}
-                className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-lg dock-glass text-[11px] font-medium text-[var(--gray-12)]"
-              >
-                <span>搜索与命令</span>
-                <kbd className="keycap">⌘K</kbd>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          <button
-            type="button"
-            aria-label="打开命令面板"
-            onClick={() => {
-              playSound('pop');
-              setPrefsOpen(false);
-              setCommandOpen(true);
-            }}
-            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--gray-8)] hover:text-[var(--gray-12)] hover:bg-[var(--gray-2)] transition-colors cursor-pointer"
-          >
-            <Command size={18} weight="regular" aria-hidden="true" />
-          </button>
-        </div>
+          <Command size={18} weight="regular" aria-hidden="true" />
+        </MagneticDockSlot>
 
-        {/* Preferences Popover Trigger */}
-        <div
-          className="relative"
-          onMouseEnter={() => {
-            setHoveredId('prefs');
-            playSound('tick');
+        <MagneticDockSlot
+          mouseX={mouseX}
+          label="偏好设置"
+          isPressed={prefsOpen}
+          showTooltip={hoveredId === 'prefs' && !prefsOpen}
+          onHoverChange={(h) => setHoveredId(h ? 'prefs' : null)}
+          onClick={() => {
+            playSound('switch');
+            setPrefsOpen((o) => !o);
           }}
-          onMouseLeave={() => setHoveredId(null)}
         >
-          <AnimatePresence>
-            {hoveredId === 'prefs' && !prefsOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: 6, scale: 0.94 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 4, scale: 0.94 }}
-                transition={{ duration: 0.14 }}
-                className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-lg dock-glass text-[11px] font-medium text-[var(--gray-12)]"
+          <SlidersHorizontal size={18} weight="regular" aria-hidden="true" />
+        </MagneticDockSlot>
+
+        {/* Live Persistent Ambient Audio Equalizer Pill (appears whenever vinyl ambience is playing) */}
+        <AnimatePresence>
+          {isAmbientPlaying && (
+            <motion.div
+              initial={{ opacity: 0, width: 0, scale: 0.7 }}
+              animate={{ opacity: 1, width: 'auto', scale: 1 }}
+              exit={{ opacity: 0, width: 0, scale: 0.7 }}
+              transition={{ duration: 0.2 }}
+              className="flex items-center overflow-visible"
+            >
+              <div aria-hidden="true" className="w-px h-4 sm:h-5 bg-[var(--gray-4)] mx-0.5" />
+              <MagneticDockSlot
+                mouseX={mouseX}
+                label={`正在播放 · ${VINYL_TRACKS[ambientTrackIdx]?.title ?? 'Lo-Fi'}（点击暂停）`}
+                showTooltip={hoveredId === 'ambient' && !prefsOpen}
+                onHoverChange={(h) => setHoveredId(h ? 'ambient' : null)}
+                onClick={() => toggleAmbientPlay()}
               >
-                <span>偏好设置</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          <button
-            type="button"
-            aria-label="打开偏好设置"
-            aria-expanded={prefsOpen}
-            onClick={() => {
-              playSound('switch');
-              setPrefsOpen((o) => !o);
-            }}
-            className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-              prefsOpen
-                ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
-                : 'text-[var(--gray-8)] hover:text-[var(--gray-12)] hover:bg-[var(--gray-2)]'
-            }`}
-          >
-            <SlidersHorizontal size={18} weight="regular" aria-hidden="true" />
-          </button>
-        </div>
+                <span className="inline-flex items-end gap-[2px] h-3.5" aria-hidden="true">
+                  <span className="w-[2.5px] rounded-full bg-[var(--signal)] animate-[eqBar_0.9s_ease-in-out_infinite]" />
+                  <span className="w-[2.5px] rounded-full bg-[var(--signal)] animate-[eqBar_0.65s_ease-in-out_0.15s_infinite]" />
+                  <span className="w-[2.5px] rounded-full bg-[var(--signal)] animate-[eqBar_0.8s_ease-in-out_0.3s_infinite]" />
+                </span>
+              </MagneticDockSlot>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Dynamic Scroll-to-Top Progress Ring (appears cleanly after scrolling > 360px) */}
+        <AnimatePresence>
+          {showBackTop && (
+            <motion.div
+              initial={{ opacity: 0, width: 0, scale: 0.7 }}
+              animate={{ opacity: 1, width: 'auto', scale: 1 }}
+              exit={{ opacity: 0, width: 0, scale: 0.7 }}
+              transition={{ duration: 0.2 }}
+              className="flex items-center overflow-visible"
+            >
+              <div aria-hidden="true" className="w-px h-4 sm:h-5 bg-[var(--gray-4)] mx-0.5" />
+              <MagneticDockSlot
+                mouseX={mouseX}
+                label={`回到顶部 · ${Math.round(scrollProgress * 100)}%`}
+                showTooltip={hoveredId === 'top' && !prefsOpen}
+                onHoverChange={(h) => setHoveredId(h ? 'top' : null)}
+                onClick={() => {
+                  playSound('pop');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                <span className="relative flex items-center justify-center w-7 h-7">
+                  <svg viewBox="0 0 28 28" className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
+                    <circle
+                      cx="14"
+                      cy="14"
+                      r="11.5"
+                      fill="none"
+                      stroke="var(--gray-4)"
+                      strokeWidth="1.6"
+                    />
+                    <circle
+                      cx="14"
+                      cy="14"
+                      r="11.5"
+                      fill="none"
+                      stroke="var(--signal)"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeDasharray={2 * Math.PI * 11.5}
+                      strokeDashoffset={2 * Math.PI * 11.5 * (1 - scrollProgress)}
+                    />
+                  </svg>
+                  <ArrowUp size={13} weight="bold" aria-hidden="true" />
+                </span>
+              </MagneticDockSlot>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </nav>
     </div>
   );

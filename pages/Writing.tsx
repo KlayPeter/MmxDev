@@ -2,20 +2,28 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Archive,
+  ArrowRight,
   ArrowUpRight,
+  Clock,
+  Code,
   DownloadSimple,
+  Feather,
   MagnifyingGlass,
+  MapPin,
   NotePencil,
   PaperPlaneTilt,
   PenNib,
   Plus,
   PushPin,
+  Smiley,
   Trash,
 } from '@phosphor-icons/react';
 import { PageBanner } from '../components/PageBanner';
 import { ArticleThumbnail } from '../components/ArticleThumbnail';
 import { SafeMarkdown } from '../components/SafeMarkdown';
 import { NativeDialog } from '../components/NativeDialog';
+import { SegmentedTabs } from '../components/SegmentedTabs';
+import { useToast } from '../context/ToastContext';
 import { BUILTIN_ARTICLES } from '../data/articles';
 import { LEGACY_SITES } from '../data/experience';
 import {
@@ -23,47 +31,56 @@ import {
   downloadTextFile,
   exportMemosToMarkdown,
 } from '../services/contentStore';
-import { Article, Memo, MemoCategory } from '../types';
+import { Article, ArticleSection, Memo, MemoCategory } from '../types';
 import { estimateReadingMinutes } from '../utils/frontmatter';
 import { playSound } from '../utils/sound';
 
-type WritingTab = 'articles' | 'memos' | 'archive';
+type WritingTab = 'blog' | 'life' | 'memos' | 'archive';
 
 const MEMO_CATEGORIES: MemoCategory[] = ['灵感', '开发日志', '折腾', '生活'];
 
 const Writing: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = (searchParams.get('tab') as WritingTab) || 'articles';
-  const [activeTab, setActiveTab] = useState<WritingTab>(
-    ['articles', 'memos', 'archive'].includes(initialTab) ? initialTab : 'articles'
-  );
+  const { showToast } = useToast();
+  const rawParam = searchParams.get('tab');
+  const normalizedInit: WritingTab =
+    rawParam === 'life' || rawParam === 'memos' || rawParam === 'archive'
+      ? rawParam
+      : 'blog';
 
-  // Sync URL ?tab=
+  const [activeTab, setActiveTab] = useState<WritingTab>(normalizedInit);
+
   useEffect(() => {
-    const t = searchParams.get('tab') as WritingTab | null;
-    if (t && ['articles', 'memos', 'archive'].includes(t) && t !== activeTab) {
-      setActiveTab(t);
+    const t = searchParams.get('tab');
+    const resolved: WritingTab =
+      t === 'life' || t === 'memos' || t === 'archive' ? t : 'blog';
+    if (resolved !== activeTab) {
+      setActiveTab(resolved);
     }
   }, [searchParams, activeTab]);
 
   const switchTab = (tab: WritingTab) => {
     playSound('switch');
     setActiveTab(tab);
-    setSearchParams(tab === 'articles' ? {} : { tab });
+    setSearchParams(tab === 'blog' ? {} : { tab });
   };
 
   // Articles state
   const [draftArticles, setDraftArticles] = useState<Article[]>(() =>
     contentStore.getDraftArticles()
   );
-  const [articleQuery, setArticleQuery] = useState('');
-  const [selectedTag, setSelectedTag] = useState<string>('全部');
+  const [blogQuery, setBlogQuery] = useState('');
+  const [selectedBlogTag, setSelectedBlogTag] = useState<string>('全部');
+  const [lifeQuery, setLifeQuery] = useState('');
   const [draftModalOpen, setDraftModalOpen] = useState(false);
 
   // New Article Draft form
+  const [draftSection, setDraftSection] = useState<ArticleSection>('blog');
   const [draftTitle, setDraftTitle] = useState('');
-  const [draftCategory, setDraftCategory] = useState('技术随笔');
-  const [draftTags, setDraftTags] = useState('React, 笔记');
+  const [draftCategory, setDraftCategory] = useState('前端工程');
+  const [draftMood, setDraftMood] = useState('');
+  const [draftLocation, setDraftLocation] = useState('');
+  const [draftTags, setDraftTags] = useState('React, 工程');
   const [draftSummary, setDraftSummary] = useState('');
   const [draftBody, setDraftBody] = useState(
     '## 缘起\n\n在这里用 Markdown 记录你的思考...\n\n```ts\nconsole.log("Hello MMX.dev");\n```'
@@ -84,34 +101,62 @@ const Writing: React.FC = () => {
     return [...draftArticles, ...BUILTIN_ARTICLES].sort((a, b) => (a.date < b.date ? 1 : -1));
   }, [draftArticles]);
 
-  const topTags = useMemo(() => {
-    const counts = new Map<string, number>();
-    allArticles.forEach((a) => a.tags.forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
-    return ['全部', ...Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8).map((e) => e[0])];
-  }, [allArticles]);
+  const techBlogs = useMemo(
+    () => allArticles.filter((a) => (a.section ?? 'blog') === 'blog'),
+    [allArticles]
+  );
 
-  const filteredArticles = useMemo(() => {
-    const q = articleQuery.trim().toLowerCase();
-    return allArticles.filter((a) => {
-      const matchTag = selectedTag === '全部' || a.tags.includes(selectedTag);
+  const lifeEssays = useMemo(
+    () => allArticles.filter((a) => a.section === 'life'),
+    [allArticles]
+  );
+
+  const topBlogTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    techBlogs.forEach((a) => a.tags.forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
+    return [
+      '全部',
+      ...Array.from(counts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8)
+        .map((e) => e[0]),
+    ];
+  }, [techBlogs]);
+
+  const filteredBlogs = useMemo(() => {
+    const q = blogQuery.trim().toLowerCase();
+    return techBlogs.filter((a) => {
+      const matchTag = selectedBlogTag === '全部' || a.tags.includes(selectedBlogTag);
       const matchQ =
         !q ||
         a.title.toLowerCase().includes(q) ||
         a.summary.toLowerCase().includes(q) ||
+        a.category.toLowerCase().includes(q) ||
         a.tags.some((t) => t.toLowerCase().includes(q));
       return matchTag && matchQ;
     });
-  }, [allArticles, articleQuery, selectedTag]);
+  }, [techBlogs, blogQuery, selectedBlogTag]);
 
-  const groupedByYear = useMemo(() => {
+  const groupedBlogsByYear = useMemo(() => {
     const map = new Map<string, Article[]>();
-    filteredArticles.forEach((a) => {
+    filteredBlogs.forEach((a) => {
       const list = map.get(a.year) || [];
       list.push(a);
       map.set(a.year, list);
     });
     return Array.from(map.entries()).sort((a, b) => (a[0] < b[0] ? 1 : -1));
-  }, [filteredArticles]);
+  }, [filteredBlogs]);
+
+  const filteredLifeEssays = useMemo(() => {
+    const q = lifeQuery.trim().toLowerCase();
+    if (!q) return lifeEssays;
+    return lifeEssays.filter(
+      (a) =>
+        a.title.toLowerCase().includes(q) ||
+        a.summary.toLowerCase().includes(q) ||
+        a.tags.some((t) => t.toLowerCase().includes(q))
+    );
+  }, [lifeEssays, lifeQuery]);
 
   const filteredMemos = useMemo(() => {
     const q = memoSearch.trim().toLowerCase();
@@ -147,6 +192,46 @@ const Writing: React.FC = () => {
     setMemos(contentStore.getMemos());
     setMemoText('');
     setMemoTagInput('');
+    showToast({ text: '已发布一条随手记', tone: 'success' });
+  };
+
+  const handleDeleteMemo = (memo: Memo) => {
+    playSound('click');
+    setMemos(contentStore.deleteMemo(memo.id));
+    showToast({
+      text: '已删除 1 条随手记',
+      actionLabel: '撤销',
+      onAction: () => {
+        setMemos(contentStore.restoreMemo(memo));
+        showToast({ text: '已恢复该条随手记', tone: 'success', durationMs: 2000 });
+      },
+    });
+  };
+
+  const handleDeleteDraft = (article: Article) => {
+    playSound('click');
+    setDraftArticles(contentStore.deleteDraftArticle(article.id));
+    showToast({
+      text: `已删除本地草稿《${article.title}》`,
+      actionLabel: '撤销',
+      onAction: () => {
+        setDraftArticles(contentStore.restoreDraftArticle(article));
+        showToast({ text: `已恢复草稿《${article.title}》`, tone: 'success', durationMs: 2000 });
+      },
+    });
+  };
+
+  const openDraftModalFor = (sec: ArticleSection) => {
+    playSound('pop');
+    setDraftSection(sec);
+    setDraftCategory(sec === 'blog' ? '前端工程' : '生活随笔');
+    setDraftTags(sec === 'blog' ? 'React, 笔记' : '生活, 随笔');
+    setDraftBody(
+      sec === 'blog'
+        ? '## 问题背景\n\n记录一次实战踩坑或技术总结...\n\n```ts\nconsole.log("Hello MMX.dev");\n```'
+        : '写下今天的一段长思考、读书感悟或生活片段...'
+    );
+    setDraftModalOpen(true);
   };
 
   const handleSaveDraftArticle = (e: React.FormEvent) => {
@@ -160,78 +245,68 @@ const Writing: React.FC = () => {
       .filter(Boolean);
     contentStore.saveDraftArticle({
       title: draftTitle.trim(),
-      summary: draftSummary.trim() || draftBody.slice(0, 90).replace(/[#*`>\n]/g, ' '),
+      summary: draftSummary.trim() || draftBody.slice(0, 95).replace(/[#*`>\n]/g, ' '),
       date: today,
-      category: draftCategory.trim() || '随笔',
+      section: draftSection,
+      category: draftCategory.trim() || (draftSection === 'life' ? '生活随笔' : '技术博客'),
+      mood: draftSection === 'life' && draftMood.trim() ? draftMood.trim() : undefined,
+      location: draftSection === 'life' && draftLocation.trim() ? draftLocation.trim() : undefined,
       tags: tags.length ? tags : ['草稿'],
       content: draftBody,
       readingMinutes: estimateReadingMinutes(draftBody),
-      thumbVariant: 'blocks',
+      thumbVariant: draftSection === 'life' ? 'waves' : 'blocks',
     });
+    const savedTitle = draftTitle.trim();
     setDraftArticles(contentStore.getDraftArticles());
     setDraftModalOpen(false);
     setDraftTitle('');
     setDraftSummary('');
+    setDraftMood('');
+    setDraftLocation('');
+    switchTab(draftSection);
+    showToast({
+      text: `已发布本地草稿《${savedTitle}》`,
+      tone: 'success',
+    });
   };
 
   return (
     <div>
       <PageBanner
-        title="写作与随手记"
-        subtitle="长文沉淀深度思考，随手记捕捉瞬间灵感；两套旧博客经验也已完整归档于此。"
-        badge={`${allArticles.length} 篇 · ${memos.length} 记`}
+        title="写作空间"
+        subtitle="技术博客专注工程与 AI 实战，生活写作留给成长随笔与日常温度，随手记随时捕捉一闪而过的灵感。"
+        badge={`${techBlogs.length} 博客 · ${lifeEssays.length} 随笔 · ${memos.length} 记`}
         rightSlot={
           <button
             type="button"
-            onClick={() => {
-              playSound('pop');
-              setDraftModalOpen(true);
-            }}
+            onClick={() => openDraftModalFor(activeTab === 'life' ? 'life' : 'blog')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--gray-12)] text-[var(--gray-1)] text-[12.5px] font-medium hover:opacity-90 transition-opacity cursor-pointer"
           >
             <Plus size={14} weight="bold" aria-hidden="true" />
-            <span>写篇新文章</span>
+            <span>{activeTab === 'life' ? '写篇生活随笔' : '写篇新文章'}</span>
           </button>
         }
       />
 
-      {/* Tab Navigation Bar */}
-      <div
-        role="tablist"
-        aria-label="写作板块切换"
-        className="flex items-center gap-1.5 p-1 rounded-xl border border-[var(--gray-4)] bg-[var(--surface-1)] mb-8 w-fit"
-      >
-        {[
-          { id: 'articles' as WritingTab, label: '长文博客', icon: <PenNib size={14} />, count: allArticles.length },
-          { id: 'memos' as WritingTab, label: '随手记', icon: <NotePencil size={14} />, count: memos.length },
-          { id: 'archive' as WritingTab, label: '旧站归档', icon: <Archive size={14} />, count: LEGACY_SITES.length },
-        ].map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => switchTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[var(--gray-1)] text-[var(--gray-12)] shadow-xs border border-[var(--gray-4)]'
-                  : 'text-[var(--gray-8)] hover:text-[var(--gray-12)]'
-              }`}
-            >
-              <span className={active ? 'text-[var(--signal)]' : ''}>{tab.icon}</span>
-              <span>{tab.label}</span>
-              <span className="font-mono-tabular text-[11px] text-[var(--gray-7)]">{tab.count}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* 4-Pillar Spring-Sliding Tab Navigation Bar */}
+      <SegmentedTabs
+        layoutId="writing-main-tabs"
+        ariaLabel="写作板块切换"
+        variant="bar"
+        className="mb-8"
+        value={activeTab}
+        onChange={switchTab}
+        items={[
+          { id: 'blog', label: '技术博客', icon: <Code size={14} />, badge: techBlogs.length },
+          { id: 'life', label: '生活写作', icon: <Feather size={14} />, badge: lifeEssays.length },
+          { id: 'memos', label: '随手记', icon: <NotePencil size={14} />, badge: memos.length },
+          { id: 'archive', label: '旧站归档', icon: <Archive size={14} />, badge: LEGACY_SITES.length },
+        ]}
+      />
 
-      {/* TAB 1: ARTICLES (cali.so signature year-grouped layout with giant watermark numeral) */}
-      {activeTab === 'articles' && (
+      {/* TAB 1: TECH BLOG (100% real technical articles, year-grouped cali.so architectural layout) */}
+      {activeTab === 'blog' && (
         <div className="space-y-8">
-          {/* Search & Tag Filter */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative w-full sm:w-56 shrink-0">
               <MagnifyingGlass
@@ -241,24 +316,24 @@ const Writing: React.FC = () => {
               />
               <input
                 type="text"
-                value={articleQuery}
-                onChange={(e) => setArticleQuery(e.target.value)}
-                placeholder="筛选标题、标签..."
+                value={blogQuery}
+                onChange={(e) => setBlogQuery(e.target.value)}
+                placeholder="筛选技术博客、标签..."
                 className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] text-[13px] text-[var(--gray-12)] placeholder:text-[var(--gray-7)] focus:outline-none focus:border-[var(--signal)]"
               />
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              {topTags.map((tag) => (
+              {topBlogTags.map((tag) => (
                 <button
                   key={tag}
                   type="button"
                   onClick={() => {
                     playSound('tick');
-                    setSelectedTag(tag);
+                    setSelectedBlogTag(tag);
                   }}
                   className={`px-2.5 py-1 rounded-md text-[11.5px] font-mono transition-colors cursor-pointer ${
-                    selectedTag === tag
+                    selectedBlogTag === tag
                       ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
                       : 'border border-[var(--gray-4)] bg-[var(--gray-2)] text-[var(--gray-8)] hover:text-[var(--gray-12)]'
                   }`}
@@ -269,19 +344,23 @@ const Writing: React.FC = () => {
             </div>
           </div>
 
-          {groupedByYear.length === 0 ? (
+          {groupedBlogsByYear.length === 0 ? (
             <div className="py-16 text-center text-[13.5px] text-[var(--gray-8)] border border-dashed border-[var(--gray-4)] rounded-xl">
-              没有找到匹配的文章。
+              没有找到匹配的技术博客。
             </div>
           ) : (
             <div className="space-y-12">
-              {groupedByYear.map(([year, list]) => (
+              {groupedBlogsByYear.map(([year, list]) => (
                 <section key={year} className="relative">
-                  {/* Giant Faint Two-Digit Year Watermark (cali.so signature) */}
                   <div className="flex items-end justify-between mb-4 pb-2 hairline-dashed-b relative">
-                    <span className="font-mono-tabular text-[13px] font-semibold text-[var(--gray-9)]">
-                      {year}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono-tabular text-[13px] font-semibold text-[var(--gray-9)]">
+                        {year}
+                      </span>
+                      <span className="font-mono-tabular text-[11px] text-[var(--gray-7)]">
+                        · {list.length} 篇
+                      </span>
+                    </div>
                     <span
                       aria-hidden="true"
                       className="pointer-events-none select-none font-mono-tabular text-[56px] sm:text-[72px] font-bold leading-none tracking-tighter text-[var(--gray-3)] -mb-3"
@@ -308,7 +387,7 @@ const Writing: React.FC = () => {
                             </span>
                             {article.isArchive && (
                               <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-mono border border-[var(--gray-4)] bg-[var(--gray-2)] text-[var(--gray-8)]">
-                                旧站复盘
+                                建站复盘
                               </span>
                             )}
                             {article.isLocalDraft && (
@@ -316,16 +395,14 @@ const Writing: React.FC = () => {
                                 本地草稿
                               </span>
                             )}
-                            {article.isMock && (
-                              <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-mono border border-[var(--signal-border)] bg-[var(--signal-soft)] text-[var(--signal)]">
-                                Mock
-                              </span>
-                            )}
                           </div>
                           <span
                             aria-hidden="true"
                             className="hidden sm:block flex-1 min-w-6 h-3 dotted-leader opacity-70"
                           />
+                          <span className="hidden md:inline font-mono text-[11px] text-[var(--gray-7)] shrink-0">
+                            {article.category}
+                          </span>
                           <span className="font-mono-tabular text-[12px] text-[var(--gray-7)] shrink-0">
                             {article.date.slice(5).replace('-', '/')}
                           </span>
@@ -334,10 +411,7 @@ const Writing: React.FC = () => {
                           <button
                             type="button"
                             aria-label="删除本地草稿"
-                            onClick={() => {
-                              playSound('click');
-                              setDraftArticles(contentStore.deleteDraftArticle(article.id));
-                            }}
+                            onClick={() => handleDeleteDraft(article)}
                             className="p-1.5 rounded-lg text-[var(--gray-7)] hover:text-red-500 transition-colors cursor-pointer"
                           >
                             <Trash size={14} />
@@ -353,10 +427,117 @@ const Writing: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: QUICK MEMOS (随手写 / 随手记录) */}
+      {/* TAB 2: LIFE ESSAYS (Warmer prose cards, distinct from dense technical list!) */}
+      {activeTab === 'life' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-[13px] text-[var(--gray-8)]">
+              不写代码的时候，记录成长思考、读书观影与生活切片。新 `.md` 放进{' '}
+              <code className="font-mono text-[11.5px] px-1.5 py-0.5 rounded bg-[var(--gray-2)] border border-[var(--gray-4)] text-[var(--gray-11)]">
+                content/life/
+              </code>{' '}
+              即自动收录。
+            </p>
+            <div className="relative w-full sm:w-52 shrink-0">
+              <MagnifyingGlass
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--gray-7)]"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={lifeQuery}
+                onChange={(e) => setLifeQuery(e.target.value)}
+                placeholder="检索生活随笔..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] text-[12.5px] text-[var(--gray-12)] placeholder:text-[var(--gray-7)] focus:outline-none focus:border-[var(--signal)]"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {filteredLifeEssays.map((essay) => (
+              <article
+                key={essay.id}
+                className="calibration-frame group rounded-2xl border border-[var(--gray-4)] bg-[var(--surface-1)] hover:bg-[var(--gray-1)] p-5 sm:p-6 transition-colors"
+              >
+                <span className="calibration-corners" aria-hidden="true" />
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-[11px] text-[var(--gray-7)] mb-2.5">
+                    <span>{essay.date}</span>
+                    <span className="px-2 py-0.5 rounded bg-[var(--gray-2)] border border-[var(--gray-4)] text-[var(--gray-10)]">
+                      {essay.category}
+                    </span>
+                    {essay.mood && (
+                      <span className="inline-flex items-center gap-1 text-[var(--gray-8)]">
+                        <Smiley size={12} aria-hidden="true" />
+                        {essay.mood}
+                      </span>
+                    )}
+                    {essay.location && (
+                      <span className="inline-flex items-center gap-1 text-[var(--gray-8)]">
+                        <MapPin size={12} aria-hidden="true" />
+                        {essay.location}
+                      </span>
+                    )}
+                    {essay.isMock && (
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--signal-soft)] text-[var(--signal)] border border-[var(--signal-border)]">
+                        Mock 模板
+                      </span>
+                    )}
+                    {essay.isLocalDraft && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+                        本地草稿
+                      </span>
+                    )}
+                  </div>
+
+                  {essay.isLocalDraft && (
+                    <button
+                      type="button"
+                      aria-label="删除本地随笔草稿"
+                      onClick={() => handleDeleteDraft(essay)}
+                      className="p-1.5 rounded-lg text-[var(--gray-7)] hover:text-red-500 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Trash size={14} />
+                    </button>
+                  )}
+                </div>
+
+                <Link
+                  to={`/writing/${essay.slug}`}
+                  onClick={() => playSound('click')}
+                  className="block space-y-2.5"
+                >
+                  <h2 className="text-[17px] sm:text-[18px] font-semibold tracking-tight text-[var(--gray-12)] group-hover:text-[var(--signal)] transition-colors">
+                    {essay.title}
+                  </h2>
+                  <p className="text-[13.5px] leading-relaxed text-[var(--gray-9)] line-clamp-2">
+                    {essay.summary}
+                  </p>
+                  <div className="pt-2 flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {essay.tags.map((t) => (
+                        <span key={t} className="font-mono text-[11px] text-[var(--gray-7)]">
+                          #{t}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[var(--gray-8)] group-hover:text-[var(--signal)] shrink-0">
+                      <Clock size={12} aria-hidden="true" />
+                      <span>约 {essay.readingMinutes} 分钟</span>
+                      <ArrowRight size={12} className="ml-0.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </Link>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: QUICK MEMOS (随手写 / 随手记录) */}
       {activeTab === 'memos' && (
         <div className="space-y-6">
-          {/* Instant Memo Composer */}
           <div className="rounded-2xl border border-[var(--gray-4)] bg-[var(--surface-1)] p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -410,10 +591,9 @@ const Writing: React.FC = () => {
                   type="button"
                   onClick={() => {
                     playSound('click');
-                    downloadTextFile(
-                      `mmxdev-memos-${new Date().toISOString().slice(0, 10)}.md`,
-                      exportMemosToMarkdown(memos)
-                    );
+                    const filename = `mmxdev-memos-${new Date().toISOString().slice(0, 10)}.md`;
+                    downloadTextFile(filename, exportMemosToMarkdown(memos));
+                    showToast({ text: `已导出 ${memos.length} 条随手记到 ${filename}`, tone: 'success' });
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] text-[12px] text-[var(--gray-10)] hover:border-[var(--gray-6)] transition-colors cursor-pointer"
                 >
@@ -433,27 +613,19 @@ const Writing: React.FC = () => {
             </div>
           </div>
 
-          {/* Filter Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {(['全部', ...MEMO_CATEGORIES] as const).map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => {
-                    playSound('tick');
-                    setMemoFilter(cat);
-                  }}
-                  className={`px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
-                    memoFilter === cat
-                      ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
-                      : 'border border-[var(--gray-4)] bg-[var(--gray-2)] text-[var(--gray-8)]'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
+            <SegmentedTabs
+              layoutId="writing-memo-filter"
+              ariaLabel="筛选随手记分类"
+              variant="pills"
+              sound="tick"
+              value={memoFilter}
+              onChange={setMemoFilter}
+              items={(['全部', ...MEMO_CATEGORIES] as const).map((cat) => ({
+                id: cat,
+                label: cat,
+              }))}
+            />
             <div className="relative sm:w-56">
               <MagnifyingGlass
                 size={14}
@@ -470,7 +642,6 @@ const Writing: React.FC = () => {
             </div>
           </div>
 
-          {/* Memos Timeline */}
           <div className="space-y-3.5">
             {filteredMemos.map((memo) => {
               const isEditing = editingMemoId === memo.id;
@@ -544,10 +715,7 @@ const Writing: React.FC = () => {
                       <button
                         type="button"
                         aria-label="删除随手记"
-                        onClick={() => {
-                          playSound('click');
-                          setMemos(contentStore.deleteMemo(memo.id));
-                        }}
+                        onClick={() => handleDeleteMemo(memo)}
                         className="p-1.5 rounded-md text-[var(--gray-7)] hover:text-red-500 transition-colors cursor-pointer"
                       >
                         <Trash size={14} />
@@ -595,10 +763,7 @@ const Writing: React.FC = () => {
                   {memo.tags.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {memo.tags.map((t) => (
-                        <span
-                          key={t}
-                          className="font-mono text-[11px] text-[var(--gray-7)]"
-                        >
+                        <span key={t} className="font-mono text-[11px] text-[var(--gray-7)]">
                           #{t}
                         </span>
                       ))}
@@ -611,11 +776,11 @@ const Writing: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 3: LEGACY ARCHIVE (Hexo + VuePress preserved as experience notes) */}
+      {/* TAB 4: LEGACY ARCHIVE */}
       {activeTab === 'archive' && (
         <div className="space-y-5">
           <div className="rounded-xl border border-dashed border-[var(--gray-5)] bg-[var(--surface-1)] p-4 text-[13px] text-[var(--gray-9)] leading-relaxed">
-            这两套早期静态站承载了 2024–2025 年间持续输出的宝贵实践，原 GitHub 仓库与线上站点均完整保留不删除，并整理成了两篇站内复盘笔记。
+            两套早期静态站均完整保留不删除，旧博客里的真实文章也已自动迁移进上方的「技术博客」与「生活写作」中，这里保留历史站点直达与建站复盘笔记。
           </div>
 
           <div className="grid grid-cols-1 gap-4">
@@ -667,7 +832,7 @@ const Writing: React.FC = () => {
         </div>
       )}
 
-      {/* New Article Draft Dialog */}
+      {/* New Article Draft Dialog (Supports choosing 技术博客 vs 生活写作!) */}
       <NativeDialog
         open={draftModalOpen}
         onClose={() => setDraftModalOpen(false)}
@@ -678,8 +843,44 @@ const Writing: React.FC = () => {
           <div className="pr-8">
             <h2 className="text-[17px] font-semibold text-[var(--gray-12)]">新建文章（前端本地草稿）</h2>
             <p className="text-[12px] text-[var(--gray-8)] mt-0.5">
-              支持 Markdown 实时预览，保存后立即可在文章列表阅读，并支持导出 `.md` 文件。
+              选择归属板块后即可用 Markdown 撰写，保存后实时展示并支持一键导出 `.md` 放进仓库。
             </p>
+          </div>
+
+          {/* Section Selector: 技术博客 vs 生活写作 */}
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--gray-4)] bg-[var(--gray-2)]">
+            <button
+              type="button"
+              onClick={() => {
+                playSound('tick');
+                setDraftSection('blog');
+                setDraftCategory('前端工程');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
+                draftSection === 'blog'
+                  ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
+                  : 'text-[var(--gray-8)] hover:text-[var(--gray-12)]'
+              }`}
+            >
+              <Code size={13} />
+              <span>技术博客</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playSound('tick');
+                setDraftSection('life');
+                setDraftCategory('生活随笔');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
+                draftSection === 'life'
+                  ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
+                  : 'text-[var(--gray-8)] hover:text-[var(--gray-12)]'
+              }`}
+            >
+              <Feather size={13} />
+              <span>生活写作</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -688,17 +889,36 @@ const Writing: React.FC = () => {
               required
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
-              placeholder="文章标题 *"
+              placeholder={draftSection === 'life' ? '随笔标题 *' : '技术文章标题 *'}
               className="sm:col-span-2 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-2)] px-3 py-2 text-[13.5px] text-[var(--gray-12)] focus:outline-none focus:border-[var(--signal)]"
             />
             <input
               type="text"
               value={draftCategory}
               onChange={(e) => setDraftCategory(e.target.value)}
-              placeholder="分类（如 前端工程）"
+              placeholder="分类"
               className="rounded-lg border border-[var(--gray-4)] bg-[var(--gray-2)] px-3 py-2 text-[13.5px] text-[var(--gray-12)] focus:outline-none focus:border-[var(--signal)]"
             />
           </div>
+
+          {draftSection === 'life' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                value={draftMood}
+                onChange={(e) => setDraftMood(e.target.value)}
+                placeholder="此刻心境（选填，如 平静 / 开心）"
+                className="rounded-lg border border-[var(--gray-4)] bg-[var(--gray-2)] px-3 py-2 text-[13px] text-[var(--gray-12)] focus:outline-none focus:border-[var(--signal)]"
+              />
+              <input
+                type="text"
+                value={draftLocation}
+                onChange={(e) => setDraftLocation(e.target.value)}
+                placeholder="记录地点（选填，如 惠州）"
+                className="rounded-lg border border-[var(--gray-4)] bg-[var(--gray-2)] px-3 py-2 text-[13px] text-[var(--gray-12)] focus:outline-none focus:border-[var(--signal)]"
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
@@ -737,7 +957,7 @@ const Writing: React.FC = () => {
               </div>
             ) : (
               <textarea
-                rows={9}
+                rows={8}
                 required
                 value={draftBody}
                 onChange={(e) => setDraftBody(e.target.value)}
@@ -751,9 +971,11 @@ const Writing: React.FC = () => {
               type="button"
               onClick={() => {
                 if (!draftTitle.trim()) return;
+                const moodLine = draftMood.trim() ? `mood: ${draftMood.trim()}\n` : '';
+                const locLine = draftLocation.trim() ? `location: ${draftLocation.trim()}\n` : '';
                 downloadTextFile(
                   `${draftTitle.trim()}.md`,
-                  `---\ntitle: ${draftTitle.trim()}\ndate: ${new Date().toISOString().slice(0, 10)}\ncategory: ${draftCategory}\n---\n\n${draftBody}`
+                  `---\ntitle: "${draftTitle.trim()}"\ndate: ${new Date().toISOString().slice(0, 10)}\nsection: ${draftSection}\ncategory: ${draftCategory}\n${moodLine}${locLine}---\n\n${draftBody}`
                 );
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--gray-4)] text-[12px] text-[var(--gray-9)] hover:text-[var(--gray-12)] cursor-pointer"
@@ -774,7 +996,7 @@ const Writing: React.FC = () => {
                 type="submit"
                 className="px-4 py-2 rounded-lg bg-[var(--signal)] text-white text-[12.5px] font-medium hover:opacity-90 cursor-pointer"
               >
-                发布到本地列表
+                发布到{draftSection === 'life' ? '生活写作' : '技术博客'}
               </button>
             </div>
           </div>

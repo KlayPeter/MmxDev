@@ -1,25 +1,37 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
+  Broadcast,
   Cube,
   DotsNine,
   DownloadSimple,
+  Flask,
+  GlobeHemisphereEast,
+  Mountains,
   Pause,
   Play,
   SpeakerHigh,
+  Sparkle,
   UploadSimple,
   Waveform,
 } from '@phosphor-icons/react';
 import { PageBanner } from '../components/PageBanner';
-import { HalftonePortrait } from '../components/HalftonePortrait';
-import { CrosshairDivider } from '../components/ArchitecturalFrame';
+import { HalftonePortrait, HalftoneRenderStyle } from '../components/HalftonePortrait';
+import { CobeGlobeToy } from '../components/lab/CobeGlobeToy';
+import { FallingSandToy } from '../components/lab/FallingSandToy';
+import { SkillHubPanel } from '../components/lab/SkillHubPanel';
+import { HotRadarPanel } from '../components/lab/HotRadarPanel';
+import { SegmentedTabs } from '../components/SegmentedTabs';
 import { usePreferences } from '../context/PreferencesContext';
+import { useToast } from '../context/ToastContext';
 import { playSound, SoundKind } from '../utils/sound';
 
+type LabTab = 'toys' | 'skills' | 'radar';
+type ToyId = 'globe' | 'sand' | 'halftone' | 'holo' | 'tactile';
 type ShapeKind = 'icosahedron' | 'tesseract' | 'torus';
 
 /**
- * EXP 02: Zero-dependency 60fps 3D & 4D Wireframe Holo-Projection Canvas
- * Supports dragging to orbit, auto-spin, and 4D hypercube (Tesseract) projection!
+ * Upgraded EXP 04: 3D/4D Wireframe Holo-Projection Canvas with angular momentum inertia flick!
  */
 const Holo3DCanvas: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -29,7 +41,16 @@ const Holo3DCanvas: React.FC = () => {
   const [showVertices, setShowVertices] = useState(true);
   const [fov, setFov] = useState(340);
 
-  const dragRef = useRef({ dragging: false, lastX: 0, lastY: 0, rotX: 0.45, rotY: 0.65, rotW: 0 });
+  const dragRef = useRef({
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    rotX: 0.45,
+    rotY: 0.65,
+    rotW: 0,
+    velX: 0,
+    velY: 0,
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -37,14 +58,13 @@ const Holo3DCanvas: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const width = 460;
-    const height = 280;
+    const width = 480;
+    const height = 290;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Geometry builders
     const buildGeometry = (kind: ShapeKind) => {
       if (kind === 'tesseract') {
         const verts: [number, number, number, number][] = [];
@@ -60,9 +80,7 @@ const Holo3DCanvas: React.FC = () => {
         for (let i = 0; i < 16; i++) {
           for (let j = i + 1; j < 16; j++) {
             const diff = i ^ j;
-            if (diff && (diff & (diff - 1)) === 0) {
-              edges.push([i, j]);
-            }
+            if (diff && (diff & (diff - 1)) === 0) edges.push([i, j]);
           }
         }
         return { verts, edges, is4D: true };
@@ -93,7 +111,6 @@ const Holo3DCanvas: React.FC = () => {
         return { verts, edges, is4D: false };
       }
 
-      // Torus wireframe
       const R = 1.15;
       const r = 0.45;
       const segU = 18;
@@ -104,14 +121,17 @@ const Holo3DCanvas: React.FC = () => {
         const u = (i / segU) * Math.PI * 2;
         for (let j = 0; j < segV; j++) {
           const v = (j / segV) * Math.PI * 2;
-          const x = (R + r * Math.cos(v)) * Math.cos(u);
-          const y = (R + r * Math.cos(v)) * Math.sin(u);
-          const z = r * Math.sin(v);
-          verts.push([x, y, z, 0]);
+          verts.push([
+            (R + r * Math.cos(v)) * Math.cos(u),
+            (R + r * Math.cos(v)) * Math.sin(u),
+            r * Math.sin(v),
+            0,
+          ]);
           const idx = i * segV + j;
-          const nextU = ((i + 1) % segU) * segV + j;
-          const nextV = i * segV + ((j + 1) % segV);
-          edges.push([idx, nextU], [idx, nextV]);
+          edges.push(
+            [idx, ((i + 1) % segU) * segV + j],
+            [idx, i * segV + ((j + 1) % segV)]
+          );
         }
       }
       return { verts, edges, is4D: false };
@@ -123,22 +143,28 @@ const Holo3DCanvas: React.FC = () => {
 
     const render = () => {
       ctx.clearRect(0, 0, width, height);
+      const d = dragRef.current;
 
-      if (autoSpin && !dragRef.current.dragging && !reduced) {
-        dragRef.current.rotY += 0.009;
-        dragRef.current.rotX += 0.004;
-        if (geom.is4D) dragRef.current.rotW += 0.011;
+      if (!d.dragging) {
+        if (Math.abs(d.velX) > 0.0005 || Math.abs(d.velY) > 0.0005) {
+          d.rotY += d.velY;
+          d.rotX += d.velX;
+          d.velX *= 0.94;
+          d.velY *= 0.94;
+        } else if (autoSpin && !reduced) {
+          d.rotY += 0.0085;
+          d.rotX += 0.0038;
+        }
+        if (geom.is4D && autoSpin && !reduced) d.rotW += 0.01;
       }
 
-      const { rotX, rotY, rotW } = dragRef.current;
-      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-      const cosW = Math.cos(rotW), sinW = Math.sin(rotW);
+      const cosX = Math.cos(d.rotX), sinX = Math.sin(d.rotX);
+      const cosY = Math.cos(d.rotY), sinY = Math.sin(d.rotY);
+      const cosW = Math.cos(d.rotW), sinW = Math.sin(d.rotW);
 
       const projected = geom.verts.map(([vx, vy, vz, vw]) => {
         let x = vx, y = vy, z = vz, w = vw;
         if (geom.is4D) {
-          // Rotate XW & ZW planes in 4D
           const nx = x * cosW - w * sinW;
           const nw = x * sinW + w * cosW;
           x = nx;
@@ -148,17 +174,15 @@ const Holo3DCanvas: React.FC = () => {
           y *= wScale;
           z *= wScale;
         }
-        // 3D Y rotation
         const x1 = x * cosY - z * sinY;
         const z1 = x * sinY + z * cosY;
-        // 3D X rotation
         const y2 = y * cosX - z1 * sinX;
         const z2 = y * sinX + z1 * cosX;
 
         const scale = fov / (fov + z2 * 70 + 260);
         return {
-          sx: width / 2 + x1 * 92 * scale,
-          sy: height / 2 + y2 * 92 * scale,
+          sx: width / 2 + x1 * 96 * scale,
+          sy: height / 2 + y2 * 96 * scale,
           depth: z2,
         };
       });
@@ -167,8 +191,7 @@ const Holo3DCanvas: React.FC = () => {
       const edgeColor = isDark ? 'rgba(236, 235, 231, 0.36)' : 'rgba(30, 29, 27, 0.32)';
       const signalColor = isDark ? '#f0772d' : '#d55c13';
 
-      // Draw edges
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 1.15;
       for (let i = 0; i < geom.edges.length; i++) {
         const [a, b] = geom.edges[i];
         const pa = projected[a];
@@ -182,7 +205,6 @@ const Holo3DCanvas: React.FC = () => {
         ctx.stroke();
       }
 
-      // Draw vertex calibration dots
       if (showVertices) {
         ctx.globalAlpha = 1;
         for (let i = 0; i < projected.length; i++) {
@@ -207,7 +229,7 @@ const Holo3DCanvas: React.FC = () => {
       <div className="relative rounded-xl border border-[var(--gray-4)] bg-[var(--gray-1)] blueprint-grid-bg overflow-hidden flex items-center justify-center">
         <canvas
           ref={canvasRef}
-          style={{ width: '100%', maxWidth: 460, height: 280 }}
+          style={{ width: '100%', maxWidth: 480, height: 290 }}
           className="cursor-grab active:cursor-grabbing touch-none"
           onPointerDown={(e) => {
             dragRef.current.dragging = true;
@@ -221,6 +243,8 @@ const Holo3DCanvas: React.FC = () => {
             const dy = e.clientY - dragRef.current.lastY;
             dragRef.current.rotY += dx * 0.012;
             dragRef.current.rotX += dy * 0.012;
+            dragRef.current.velY = dx * 0.008;
+            dragRef.current.velX = dy * 0.008;
             dragRef.current.lastX = e.clientX;
             dragRef.current.lastY = e.clientY;
           }}
@@ -229,11 +253,10 @@ const Holo3DCanvas: React.FC = () => {
           }}
         />
         <span className="pointer-events-none absolute top-3 left-3 font-mono text-[10px] px-2 py-0.5 rounded bg-[var(--gray-2)] border border-[var(--gray-4)] text-[var(--gray-8)]">
-          DRAG TO ORBIT · {shape.toUpperCase()}
+          FLICK WITH INERTIA · {shape.toUpperCase()}
         </span>
       </div>
 
-      {/* Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
           {(
@@ -253,7 +276,7 @@ const Holo3DCanvas: React.FC = () => {
               className={`px-2.5 py-1 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
                 shape === item.id
                   ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
-                  : 'border border-[var(--gray-4)] bg-[var(--gray-2)] text-[var(--gray-9)]'
+                  : 'border border-[var(--gray-4)] bg-[var(--gray-1)] text-[var(--gray-9)]'
               }`}
             >
               {item.label}
@@ -268,10 +291,10 @@ const Holo3DCanvas: React.FC = () => {
               playSound('tick');
               setAutoSpin((s) => !s);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-2)] text-[var(--gray-10)] cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] text-[var(--gray-10)] cursor-pointer"
           >
             {autoSpin ? <Pause size={12} /> : <Play size={12} />}
-            <span>{autoSpin ? '暂停旋转' : '自动旋转'}</span>
+            <span>{autoSpin ? '暂停' : '自动'}</span>
           </button>
           <button
             type="button"
@@ -279,7 +302,7 @@ const Holo3DCanvas: React.FC = () => {
               playSound('tick');
               setShowVertices((v) => !v);
             }}
-            className="px-2.5 py-1 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-2)] text-[var(--gray-10)] cursor-pointer"
+            className="px-2.5 py-1 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] text-[var(--gray-10)] cursor-pointer"
           >
             顶点: {showVertices ? '显' : '隐'}
           </button>
@@ -300,9 +323,6 @@ const Holo3DCanvas: React.FC = () => {
   );
 };
 
-/**
- * EXP 03: Tactile 3D Perspective Tilt Card + Web Audio Mechanical Soundpad
- */
 const TactileAudioLab: React.FC = () => {
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
   const [lastSound, setLastSound] = useState<string>('点击任意键帽试听合成音效');
@@ -317,7 +337,6 @@ const TactileAudioLab: React.FC = () => {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {/* 3D Tilt Calibration Card */}
       <div
         onMouseMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
@@ -359,7 +378,6 @@ const TactileAudioLab: React.FC = () => {
         </div>
       </div>
 
-      {/* Mechanical Soundpad */}
       <div className="rounded-xl border border-[var(--gray-4)] bg-[var(--gray-1)] p-4 flex flex-col justify-between gap-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--signal)]">
@@ -393,24 +411,34 @@ const TactileAudioLab: React.FC = () => {
 };
 
 const Lab: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { showToast } = useToast();
+  const tabParam = searchParams.get('tab');
+  const initialTab: LabTab =
+    tabParam === 'skills' || tabParam === 'radar' ? tabParam : 'toys';
+
+  const [activeTab, setActiveTab] = useState<LabTab>(initialTab);
+  const [activeToy, setActiveToy] = useState<ToyId>('globe');
+
+  // Halftone Studio states
   const [dotPitch, setDotPitch] = useState(4.2);
   const [repulsion, setRepulsion] = useState(20);
   const [accentMode, setAccentMode] = useState<'mono' | 'signal' | 'cyber'>('mono');
+  const [renderStyle, setRenderStyle] = useState<HalftoneRenderStyle>('dots');
   const [removeBackdrop, setRemoveBackdrop] = useState(true);
   const [customImg, setCustomImg] = useState<string | null>(null);
   const halftoneCanvasRef = useRef<HTMLCanvasElement>(null);
 
-  const handleDownloadHalftone = () => {
-    const canvas = halftoneCanvasRef.current;
-    if (!canvas) return;
-    playSound('pop');
-    const url = canvas.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'mmx-halftone-portrait.png';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    const resolved: LabTab = t === 'skills' || t === 'radar' ? t : 'toys';
+    if (resolved !== activeTab) setActiveTab(resolved);
+  }, [searchParams, activeTab]);
+
+  const switchTab = (tab: LabTab) => {
+    playSound('switch');
+    setActiveTab(tab);
+    setSearchParams(tab === 'toys' ? {} : { tab });
   };
 
   const handleUploadImage = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -426,197 +454,317 @@ const Lab: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
+  const handleDownloadHalftone = () => {
+    const canvas = halftoneCanvasRef.current;
+    if (!canvas) return;
+    playSound('pop');
+    const url = canvas.toDataURL('image/png');
+    const filename = `mmx-${renderStyle}-portrait.png`;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast({ text: `已导出点阵肖像 ${filename}`, tone: 'success' });
+  };
+
+  const TOYS: {
+    id: ToyId;
+    code: string;
+    title: string;
+    tag: string;
+    desc: string;
+    icon: React.ReactNode;
+  }[] = [
+    {
+      id: 'globe',
+      code: 'EXP 01',
+      title: '3D 点阵地球仪',
+      tag: 'COBE 5KB WebGL',
+      desc: '基于 Vercel 开源 shuding/cobe v2，带惠州出发的 3D 航线弧、点击飞跃城市与「展开平面地图」变形。',
+      icon: <GlobeHemisphereEast size={16} weight="duotone" />,
+    },
+    {
+      id: 'sand',
+      code: 'EXP 02',
+      title: '像素落沙物理沙盒',
+      tag: '元胞自动机',
+      desc: '挥洒沙子、水流、火焰、木头与石墙，实时模拟沙粒堆积、水流灭火生雾、火焰引燃木头。',
+      icon: <Mountains size={16} weight="duotone" />,
+    },
+    {
+      id: 'halftone',
+      code: 'EXP 03',
+      title: '点阵 / 像素 / ASCII 工坊',
+      tag: 'Canvas 采样',
+      desc: '实时切换圆点半调、像素块与 ASCII 字符画三种艺术风格，支持抠蓝底、传图与导出 PNG。',
+      icon: <DotsNine size={16} weight="bold" />,
+    },
+    {
+      id: 'holo',
+      code: 'EXP 04',
+      title: '3D / 4D 全息投影仪',
+      tag: '惯性甩动',
+      desc: '纯 Canvas 透视投影引擎，拖拽带物理角动量惯性甩动，支持 4D 超立方体（Tesseract）实时旋转。',
+      icon: <Cube size={16} weight="duotone" />,
+    },
+    {
+      id: 'tactile',
+      code: 'EXP 05',
+      title: '触感卡片 & 音效台',
+      tag: 'Web Audio API',
+      desc: '3D 透视校准卡片叠加 5 键实时波形合成机械音效面板。',
+      icon: <Waveform size={16} weight="duotone" />,
+    },
+  ];
+
+  const currentToyMeta = TOYS.find((t) => t.id === activeToy) ?? TOYS[0];
+
   return (
     <div>
       <PageBanner
-        title="新奇实验室"
-        subtitle="这里专门存放各种奇思妙想、轻量化 3D / Canvas 创意编码与微交互玩具。模块化扩展结构，后续想到什么好玩意儿随时加进来。"
-        badge="3 个可玩实验"
+        title="实验室 Lab 2.0"
+        subtitle="集合开源互动玩具、我平时常用的 AI Skill 装备库与实时排行，以及免 Key 直连的每日全球技术热点雷达。"
+        badge="5 玩具 · Skill榜 · 热点雷达"
         blueprint
       />
 
-      <div className="space-y-12">
-        {/* EXP 01: Halftone Matrix Studio */}
-        <section className="rounded-2xl border border-[var(--gray-4)] bg-[var(--surface-1)] p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] flex items-center justify-center text-[var(--signal)]">
-                <DotsNine size={18} weight="bold" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="text-[16px] font-semibold text-[var(--gray-12)]">
-                  EXP 01 · 半调点阵肖像工坊（Halftone Matrix Studio）
-                </h2>
-                <p className="text-[12.5px] text-[var(--gray-8)]">
-                  可实时调节点距、鼠标排斥力与色调，甚至上传你自己的头像生成专属交互点阵！
-                </p>
-              </div>
-            </div>
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] hover:border-[var(--signal)] text-[12px] text-[var(--gray-11)] cursor-pointer transition-colors w-fit shrink-0">
-              <UploadSimple size={14} aria-hidden="true" />
-              <span>{customImg ? '换一张图' : '上传图片转换'}</span>
-              <input type="file" accept="image/*" onChange={handleUploadImage} className="sr-only" />
-            </label>
-          </div>
+      {/* Lab 2.0 Three-Pillar Spring-Sliding Tab Switcher */}
+      <SegmentedTabs
+        layoutId="lab-main-tabs"
+        ariaLabel="实验室三大板块"
+        variant="bar"
+        className="mb-8"
+        value={activeTab}
+        onChange={switchTab}
+        items={[
+          { id: 'toys', label: '互动玩具站', icon: <Flask size={14} />, badge: TOYS.length },
+          { id: 'skills', label: 'Skill 装备库 & 排行', icon: <Sparkle size={14} />, badge: 'LIVE' },
+          { id: 'radar', label: '技术热点雷达', icon: <Broadcast size={14} />, badge: 'FREE' },
+        ]}
+      />
 
-          <div className="flex flex-col md:flex-row items-center gap-6">
-            <div className="rounded-xl border border-[var(--gray-4)] bg-[var(--gray-1)] p-3 flex items-center justify-center">
-              <HalftonePortrait
-                size={210}
-                dotPitch={dotPitch}
-                repulsion={repulsion}
-                accentMode={accentMode}
-                removeBackdrop={removeBackdrop}
-                customImageSrc={customImg}
-                showHint={false}
-                canvasExportRef={halftoneCanvasRef}
-              />
-            </div>
-
-            <div className="flex-1 w-full space-y-4">
-              <label className="block space-y-1.5">
-                <div className="flex justify-between font-mono text-[11.5px] text-[var(--gray-9)]">
-                  <span>点阵间距 (Dot Pitch)</span>
-                  <span>{dotPitch.toFixed(1)}px</span>
-                </div>
-                <input
-                  type="range"
-                  min={3.4}
-                  max={9}
-                  step={0.2}
-                  value={dotPitch}
-                  onChange={(e) => setDotPitch(Number(e.target.value))}
-                  className="w-full accent-[var(--signal)]"
-                />
-              </label>
-
-              <label className="block space-y-1.5">
-                <div className="flex justify-between font-mono text-[11.5px] text-[var(--gray-9)]">
-                  <span>光标磁力扰动 (Repulsion)</span>
-                  <span>{repulsion}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={48}
-                  value={repulsion}
-                  onChange={(e) => setRepulsion(Number(e.target.value))}
-                  className="w-full accent-[var(--signal)]"
-                />
-              </label>
-
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11.5px] text-[var(--gray-9)]">
-                  智能抠纯色背景（蓝底透明化）
-                </span>
+      {/* TAB 1: INTERACTIVE TOYS GALLERY + FOCUSED STAGE */}
+      {activeTab === 'toys' && (
+        <div className="space-y-6">
+          {/* Compact Toy Index Selector Strip (scales cleanly as you add 10+ toys!) */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {TOYS.map((toy) => {
+              const active = activeToy === toy.id;
+              return (
                 <button
+                  key={toy.id}
                   type="button"
                   onClick={() => {
-                    playSound('switch');
-                    setRemoveBackdrop((v) => !v);
+                    playSound('click');
+                    setActiveToy(toy.id);
                   }}
-                  className={`px-3 py-1 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-                    removeBackdrop
-                      ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
-                      : 'border border-[var(--gray-4)] bg-[var(--gray-1)] text-[var(--gray-9)]'
+                  className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                    active
+                      ? 'border-[var(--signal)] bg-[var(--surface-1)] shadow-xs'
+                      : 'border-[var(--gray-4)] bg-[var(--gray-1)] hover:border-[var(--gray-6)]'
                   }`}
                 >
-                  {removeBackdrop ? '已开启' : '已关闭'}
+                  <div className="flex items-center justify-between gap-1 mb-1.5">
+                    <span className="font-mono text-[10px] text-[var(--gray-7)]">{toy.code}</span>
+                    <span className={active ? 'text-[var(--signal)]' : 'text-[var(--gray-8)]'}>
+                      {toy.icon}
+                    </span>
+                  </div>
+                  <div className="text-[12.5px] font-semibold text-[var(--gray-12)] leading-snug">
+                    {toy.title}
+                  </div>
+                  <div className="font-mono text-[10px] text-[var(--gray-7)] mt-0.5 truncate">
+                    {toy.tag}
+                  </div>
                 </button>
-              </div>
+              );
+            })}
+          </div>
 
-              <div className="space-y-1.5">
-                <div className="font-mono text-[11.5px] text-[var(--gray-9)]">高亮色系</div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  {(
-                    [
-                      { id: 'mono', label: '纯粹黑白' },
-                      { id: 'signal', label: '信号橙点缀' },
-                      { id: 'cyber', label: '赛博蓝点缀' },
-                    ] as const
-                  ).map((m) => (
+          {/* Focused Interactive Stage */}
+          <section className="rounded-2xl border border-[var(--gray-4)] bg-[var(--surface-1)] p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 hairline-dashed-b">
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] flex items-center justify-center text-[var(--signal)] shrink-0">
+                  {currentToyMeta.icon}
+                </span>
+                <div>
+                  <h2 className="text-[16px] font-semibold text-[var(--gray-12)]">
+                    {currentToyMeta.code} · {currentToyMeta.title}
+                  </h2>
+                  <p className="text-[12.5px] text-[var(--gray-8)]">{currentToyMeta.desc}</p>
+                </div>
+              </div>
+              {activeToy === 'halftone' && (
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] hover:border-[var(--signal)] text-[12px] text-[var(--gray-11)] cursor-pointer transition-colors w-fit shrink-0">
+                  <UploadSimple size={14} aria-hidden="true" />
+                  <span>{customImg ? '换一张图' : '上传图片转换'}</span>
+                  <input type="file" accept="image/*" onChange={handleUploadImage} className="sr-only" />
+                </label>
+              )}
+            </div>
+
+            {activeToy === 'globe' && <CobeGlobeToy />}
+            {activeToy === 'sand' && <FallingSandToy />}
+            {activeToy === 'holo' && <Holo3DCanvas />}
+            {activeToy === 'tactile' && <TactileAudioLab />}
+            {activeToy === 'halftone' && (
+              <div className="flex flex-col md:flex-row items-center gap-6">
+                <div className="rounded-xl border border-[var(--gray-4)] bg-[var(--gray-1)] p-3 flex items-center justify-center">
+                  <HalftonePortrait
+                    size={210}
+                    dotPitch={dotPitch}
+                    repulsion={repulsion}
+                    accentMode={accentMode}
+                    renderStyle={renderStyle}
+                    removeBackdrop={removeBackdrop}
+                    customImageSrc={customImg}
+                    showHint={false}
+                    canvasExportRef={halftoneCanvasRef}
+                  />
+                </div>
+
+                <div className="flex-1 w-full space-y-4">
+                  {/* 3-Style Switcher: Dots / Pixel / ASCII */}
+                  <div className="space-y-1.5">
+                    <div className="font-mono text-[11.5px] text-[var(--gray-9)]">渲染风格</div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {(
+                        [
+                          { id: 'dots', label: '圆形半调点阵' },
+                          { id: 'pixel', label: '复古像素方块' },
+                          { id: 'ascii', label: 'ASCII 字符画' },
+                        ] as const
+                      ).map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => {
+                            playSound('switch');
+                            setRenderStyle(st.id);
+                          }}
+                          className={`px-3 py-1 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
+                            renderStyle === st.id
+                              ? 'bg-[var(--signal)] text-white'
+                              : 'border border-[var(--gray-4)] bg-[var(--gray-1)] text-[var(--gray-9)]'
+                          }`}
+                        >
+                          {st.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label className="block space-y-1.5">
+                    <div className="flex justify-between font-mono text-[11.5px] text-[var(--gray-9)]">
+                      <span>点阵间距 (Pitch)</span>
+                      <span>{dotPitch.toFixed(1)}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={3.4}
+                      max={9}
+                      step={0.2}
+                      value={dotPitch}
+                      onChange={(e) => setDotPitch(Number(e.target.value))}
+                      className="w-full accent-[var(--signal)]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1.5">
+                    <div className="flex justify-between font-mono text-[11.5px] text-[var(--gray-9)]">
+                      <span>光标磁力扰动 (Repulsion)</span>
+                      <span>{repulsion}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={48}
+                      value={repulsion}
+                      onChange={(e) => setRepulsion(Number(e.target.value))}
+                      className="w-full accent-[var(--signal)]"
+                    />
+                  </label>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11.5px] text-[var(--gray-9)]">
+                      智能抠纯色背景（蓝底透明化）
+                    </span>
                     <button
-                      key={m.id}
                       type="button"
                       onClick={() => {
                         playSound('switch');
-                        setAccentMode(m.id);
+                        setRemoveBackdrop((v) => !v);
                       }}
                       className={`px-3 py-1 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-                        accentMode === m.id
+                        removeBackdrop
                           ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
                           : 'border border-[var(--gray-4)] bg-[var(--gray-1)] text-[var(--gray-9)]'
                       }`}
                     >
-                      {m.label}
+                      {removeBackdrop ? '已开启' : '已关闭'}
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={handleDownloadHalftone}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] text-[12px] text-[var(--gray-11)] hover:border-[var(--signal)] cursor-pointer"
-                  >
-                    <DownloadSimple size={13} aria-hidden="true" />
-                    <span>导出 PNG</span>
-                  </button>
-                  {customImg && (
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                    {(
+                      [
+                        { id: 'mono', label: '纯粹黑白' },
+                        { id: 'signal', label: '信号橙点缀' },
+                        { id: 'cyber', label: '赛博蓝点缀' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          playSound('switch');
+                          setAccentMode(m.id);
+                        }}
+                        className={`px-3 py-1 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
+                          accentMode === m.id
+                            ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
+                            : 'border border-[var(--gray-4)] bg-[var(--gray-1)] text-[var(--gray-9)]'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
                     <button
                       type="button"
-                      onClick={() => {
-                        playSound('tick');
-                        setCustomImg(null);
-                      }}
-                      className="px-2.5 py-1 rounded-lg text-[11.5px] font-mono text-[var(--signal)] hover:underline cursor-pointer"
+                      onClick={handleDownloadHalftone}
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] text-[12px] text-[var(--gray-11)] hover:border-[var(--signal)] cursor-pointer"
                     >
-                      恢复默认肖像
+                      <DownloadSimple size={13} aria-hidden="true" />
+                      <span>导出 PNG</span>
                     </button>
-                  )}
+                    {customImg && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound('tick');
+                          setCustomImg(null);
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11.5px] font-mono text-[var(--signal)] hover:underline cursor-pointer"
+                      >
+                        恢复默认肖像
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </section>
+            )}
+          </section>
+        </div>
+      )}
 
-        <CrosshairDivider />
+      {/* TAB 2: PERSONAL SKILL ARSENAL & LIVE OPEN-SOURCE SKILL LEADERBOARD */}
+      {activeTab === 'skills' && <SkillHubPanel />}
 
-        {/* EXP 02: 3D/4D Wireframe Holo-Projection */}
-        <section className="rounded-2xl border border-[var(--gray-4)] bg-[var(--surface-1)] p-5 sm:p-6 space-y-5">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] flex items-center justify-center text-[var(--signal)]">
-              <Cube size={18} weight="duotone" aria-hidden="true" />
-            </span>
-            <div>
-              <h2 className="text-[16px] font-semibold text-[var(--gray-12)]">
-                EXP 02 · 3D / 4D 线框全息投影仪（Holo Wireframe）
-              </h2>
-              <p className="text-[12.5px] text-[var(--gray-8)]">
-                零外部图形重库，纯 Canvas 透视投影引擎。支持鼠标拖拽旋转 4D 超立方体（Tesseract）、二十面体与环形曲面。
-              </p>
-            </div>
-          </div>
-          <Holo3DCanvas />
-        </section>
-
-        <CrosshairDivider />
-
-        {/* EXP 03: Tactile 3D Tilt & Web Audio Synth */}
-        <section className="rounded-2xl border border-[var(--gray-4)] bg-[var(--surface-1)] p-5 sm:p-6 space-y-5">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-1)] flex items-center justify-center text-[var(--signal)]">
-              <Waveform size={18} weight="duotone" aria-hidden="true" />
-            </span>
-            <div>
-              <h2 className="text-[16px] font-semibold text-[var(--gray-12)]">
-                EXP 03 · 触感透视卡片 & 机械音效合成台
-              </h2>
-              <p className="text-[12.5px] text-[var(--gray-8)]">
-                体验本站内置的 Web Audio API 实时波形合成微音效与 3D 透视校准卡片。
-              </p>
-            </div>
-          </div>
-          <TactileAudioLab />
-        </section>
-      </div>
+      {/* TAB 3: LIVE FREE TECH & AI HOT RADAR */}
+      {activeTab === 'radar' && <HotRadarPanel />}
     </div>
   );
 };

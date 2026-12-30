@@ -67,8 +67,21 @@ class LocalContentRepository implements ContentRepository {
     return updated;
   }
 
+  restoreMemo(memo: Memo): Memo[] {
+    const current = this.getMemos();
+    if (current.some((m) => m.id === memo.id)) return current;
+    const updated = [memo, ...current].sort((a, b) =>
+      a.createdAt < b.createdAt ? 1 : -1
+    );
+    writeStorage(STORAGE_KEYS.memos, updated);
+    return updated;
+  }
+
   getDraftArticles(): Article[] {
-    return readStorage<Article[]>(STORAGE_KEYS.draftArticles, []);
+    return readStorage<Article[]>(STORAGE_KEYS.draftArticles, []).map((a) => ({
+      ...a,
+      section: a.section === 'life' ? 'life' : 'blog',
+    }));
   }
 
   saveDraftArticle(input: Omit<Article, 'id' | 'slug' | 'year'>): Article {
@@ -95,6 +108,14 @@ class LocalContentRepository implements ContentRepository {
     return updated;
   }
 
+  restoreDraftArticle(article: Article): Article[] {
+    const current = this.getDraftArticles();
+    if (current.some((a) => a.id === article.id)) return current;
+    const updated = [article, ...current];
+    writeStorage(STORAGE_KEYS.draftArticles, updated);
+    return updated;
+  }
+
   getUserPhotos(): MediaPhoto[] {
     return readStorage<MediaPhoto[]>(STORAGE_KEYS.userPhotos, []);
   }
@@ -117,9 +138,17 @@ class LocalContentRepository implements ContentRepository {
     writeStorage(STORAGE_KEYS.userPhotos, updated);
     return updated;
   }
+
+  restoreUserPhoto(photo: MediaPhoto): MediaPhoto[] {
+    const current = this.getUserPhotos();
+    if (current.some((p) => p.id === photo.id)) return current;
+    const updated = [photo, ...current];
+    writeStorage(STORAGE_KEYS.userPhotos, updated);
+    return updated;
+  }
 }
 
-export const contentStore: ContentRepository = new LocalContentRepository();
+export const contentStore = new LocalContentRepository();
 
 export function downloadTextFile(filename: string, content: string, mime = 'text/markdown;charset=utf-8') {
   const blob = new Blob([content], { type: mime });

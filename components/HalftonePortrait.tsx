@@ -15,6 +15,8 @@ interface DotPoint {
   accent: boolean;
 }
 
+export type HalftoneRenderStyle = 'dots' | 'pixel' | 'ascii';
+
 export interface HalftonePortraitProps {
   size?: number;
   height?: number;
@@ -22,6 +24,7 @@ export interface HalftonePortraitProps {
   dotPitch?: number;
   repulsion?: number;
   accentMode?: 'mono' | 'signal' | 'cyber';
+  renderStyle?: HalftoneRenderStyle;
   customImageSrc?: string | null;
   removeBackdrop?: boolean;
   showHint?: boolean;
@@ -41,6 +44,7 @@ export const HalftonePortrait: React.FC<HalftonePortraitProps> = ({
   dotPitch = 4.2,
   repulsion = 20,
   accentMode: propAccentMode,
+  renderStyle = 'dots',
   customImageSrc = null,
   removeBackdrop = true,
   showHint = true,
@@ -267,9 +271,22 @@ export const HalftonePortrait: React.FC<HalftonePortraitProps> = ({
           ctx.globalAlpha = isDark ? d.darkAlpha : 1;
         }
 
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, radius, 0, Math.PI * 2);
-        ctx.fill();
+        if (renderStyle === 'pixel') {
+          const s = radius * 1.85;
+          ctx.fillRect(d.x - s / 2, d.y - s / 2, s, s);
+        } else if (renderStyle === 'ascii') {
+          const ramp = ' .:-=+*#%@';
+          const norm = Math.max(0, Math.min(1, radius / Math.max(1.5, dotPitch * 0.48)));
+          const ch = ramp[Math.min(ramp.length - 1, Math.floor(norm * (ramp.length - 1)))];
+          ctx.font = `600 ${Math.max(6, Math.round(dotPitch * 1.25))}px ui-monospace, monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ch, d.x, d.y);
+        } else {
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.globalAlpha = 1;
 
@@ -317,6 +334,7 @@ export const HalftonePortrait: React.FC<HalftonePortraitProps> = ({
     interactive,
     resolvedTheme,
     accentMode,
+    renderStyle,
     effectiveSrc,
     removeBackdrop,
     canvasRef,

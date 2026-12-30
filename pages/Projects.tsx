@@ -5,6 +5,7 @@ import { PageBanner } from '../components/PageBanner';
 import { ProjectIcon } from '../components/ProjectIcon';
 import { CrosshairDivider } from '../components/ArchitecturalFrame';
 import { SectionHeader } from '../components/SectionHeader';
+import { SegmentedTabs } from '../components/SegmentedTabs';
 import { PROJECTS } from '../data/projects';
 import { AI_SKILLS } from '../data/aiSkills';
 import { playSound } from '../utils/sound';
@@ -24,26 +25,21 @@ const Projects: React.FC = () => {
         blueprint
       />
 
-      {/* Category Filter */}
-      <div className="flex items-center gap-1.5 mb-6">
-        {(['全部', 'AI', 'Web'] as const).map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => {
-              playSound('tick');
-              setFilter(cat);
-            }}
-            className={`px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-              filter === cat
-                ? 'bg-[var(--gray-12)] text-[var(--gray-1)]'
-                : 'border border-[var(--gray-4)] bg-[var(--gray-2)] text-[var(--gray-8)] hover:text-[var(--gray-12)]'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
+      {/* Spring-Sliding Category Filter */}
+      <SegmentedTabs
+        layoutId="projects-filter-tabs"
+        ariaLabel="项目分类筛选"
+        variant="pills"
+        sound="tick"
+        className="mb-6"
+        value={filter}
+        onChange={setFilter}
+        items={[
+          { id: '全部', label: '全部', badge: PROJECTS.length },
+          { id: 'AI', label: 'AI', badge: PROJECTS.filter((p) => p.category === 'AI').length },
+          { id: 'Web', label: 'Web', badge: PROJECTS.filter((p) => p.category === 'Web').length },
+        ]}
+      />
 
       {/* cali.so-inspired Hairline-Separated Project Rows */}
       <div className="divide-y divide-[var(--gray-4)] border-y border-[var(--gray-4)]">

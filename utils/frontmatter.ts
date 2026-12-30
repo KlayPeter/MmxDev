@@ -7,7 +7,7 @@ export interface ParsedFrontmatter {
  * Lightweight browser-safe YAML frontmatter parser for local Markdown files imported via Vite `?raw`.
  */
 export function parseFrontmatter(raw: string): ParsedFrontmatter {
-  const normalized = raw.replace(/\r\n/g, '\n');
+  const normalized = raw.replace(/\r\n/g, '\n').replace(/^\ufeff/, '').trimStart();
   const match = normalized.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
 
   if (!match) {
@@ -26,7 +26,7 @@ export function parseFrontmatter(raw: string): ParsedFrontmatter {
     if (!trimmed || trimmed.startsWith('#')) continue;
 
     if (trimmed.startsWith('- ') && currentArrayKey) {
-      const val = trimmed.slice(2).trim().replace(/^['"]|['"]$/g, '');
+      const val = trimmed.slice(2).trim().replace(/^['"]|['"]$/g, '').replace(/\\"/g, '"');
       const existing = data[currentArrayKey];
       if (Array.isArray(existing)) {
         existing.push(val);
@@ -44,7 +44,7 @@ export function parseFrontmatter(raw: string): ParsedFrontmatter {
         currentArrayKey = key;
       } else {
         currentArrayKey = null;
-        data[key] = rawVal.replace(/^['"]|['"]$/g, '');
+        data[key] = rawVal.replace(/^['"]|['"]$/g, '').replace(/\\"/g, '"');
       }
     }
   }

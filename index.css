@@ -351,6 +351,77 @@ dialog.arch-dialog[open]:where(:not([data-closing])) {
   }
 }
 
+/* Paper Grain Texture Overlay (extremely subtle tactile editorial paper feel) */
+.paper-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+:root.dark .paper-grain,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .paper-grain {
+  opacity: 0.036;
+}
+
+/* Full-bleed viewport horizontal dashed rule that snaps accurately to column rails */
+.full-bleed-dashed {
+  position: relative;
+}
+.full-bleed-dashed::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100vw;
+  border-top: var(--border-hairline) dashed var(--rail-dash);
+  pointer-events: none;
+}
+
+/* True CSS 3D Book Spine & Cover Helpers */
+.book-3d-stage {
+  perspective: 1200px;
+}
+.book-3d-volume {
+  transform-style: preserve-3d;
+  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.book-3d-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.book-pages-edge {
+  background-image: repeating-linear-gradient(
+    to right,
+    #f6f2ea 0px,
+    #f6f2ea 1.5px,
+    #ded7ca 1.5px,
+    #ded7ca 3px
+  );
+}
+
+/* Live Ambient Equalizer Bars in Floating Dock */
+@keyframes eqBar {
+  0%, 100% {
+    height: 4px;
+    opacity: 0.7;
+  }
+  50% {
+    height: 14px;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-3d-volume {
+    transition-duration: 120ms;
+  }
+}
+
 /* ==========================================================================
    Editorial Markdown Content (.md-content) — Light & Dark Tokenized
    ========================================================================== */
@@ -478,14 +549,96 @@ dialog.arch-dialog[open]:where(:not([data-closing])) {
   margin: 1.4rem 0;
 }
 
+/* Enhanced Code Block Wrapper (header with language badge + copy button) */
+.md-content .code-block-wrap {
+  margin: 1.45rem 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #2b2722;
+  background-color: #161411;
+  box-shadow: 0 6px 20px -10px rgba(15, 13, 10, 0.35);
+}
+
+.md-content .code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.45rem 0.9rem;
+  background-color: #1d1a16;
+  border-bottom: 1px solid #2b2722;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #9e9990;
+}
+
+.md-content .code-block-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.md-content .code-block-lang::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #f0772d;
+  opacity: 0.85;
+}
+
+.md-content .code-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid #35302a;
+  background-color: #24201b;
+  color: #d6d4cf;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.md-content .code-copy-btn:hover {
+  border-color: #f0772d;
+  color: #ffffff;
+}
+
+.md-content .code-copy-btn[data-copied="true"] {
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+  background-color: rgba(16, 185, 129, 0.12);
+}
+
+.md-content .code-block-wrap pre {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  padding: 0.95rem 1.15rem;
+  background: transparent;
+}
+
 .md-content pre code {
   color: #e8e6e1;
   background: none;
   border: none;
   padding: 0;
   font-size: 0.83rem;
-  line-height: 1.7;
+  line-height: 1.72;
 }
+
+/* Warm Espresso Syntax Highlighting Tokens */
+.md-content .tok-comment { color: #7e786f; font-style: italic; }
+.md-content .tok-keyword { color: #f0772d; font-weight: 500; }
+.md-content .tok-string  { color: #a3be8c; }
+.md-content .tok-number  { color: #e5c07b; }
+.md-content .tok-fn      { color: #83a598; }
+.md-content .tok-type    { color: #d3869b; }
+.md-content .tok-punct   { color: #a89984; }
 
 .md-content hr {
   border: none;
@@ -527,6 +680,13 @@ dialog.arch-dialog[open]:where(:not([data-closing])) {
   border-radius: 10px;
   border: 1px solid var(--gray-4);
   margin: 1.25rem 0;
+  cursor: zoom-in;
+  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.md-content img:hover {
+  border-color: var(--signal-border);
+  box-shadow: 0 8px 24px -10px rgba(30, 29, 27, 0.22);
 }
 
 /* Custom thin scrollbars */

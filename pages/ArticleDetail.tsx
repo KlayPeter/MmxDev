@@ -1,33 +1,101 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, Clock, DownloadSimple, FolderOpen } from '@phosphor-icons/react';
-import { BUILTIN_ARTICLES } from '../data/articles';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Clock,
+  Code,
+  DownloadSimple,
+  Feather,
+  FolderOpen,
+  MapPin,
+  Smiley,
+} from '@phosphor-icons/react';
+import {
+  BUILTIN_ARTICLES,
+  getArticleContentSync,
+  loadArticleContent,
+} from '../data/articles';
 import { contentStore, downloadTextFile } from '../services/contentStore';
+import { useToast } from '../context/ToastContext';
 import { SafeMarkdown } from '../components/SafeMarkdown';
+import { ScrollSpyToc } from '../components/ScrollSpyToc';
 import { extractTocHeadings } from '../utils/sanitize';
 import { CrosshairDivider } from '../components/ArchitecturalFrame';
 import { playSound } from '../utils/sound';
 
 const ArticleDetail: React.FC = () => {
   const { slug } = useParams();
+  const { showToast } = useToast();
   const [progress, setProgress] = useState(0);
+  const [renderTick, setRenderTick] = useState(0);
 
   const allArticles = useMemo(
     () => [...contentStore.getDraftArticles(), ...BUILTIN_ARTICLES],
     []
   );
 
-  const index = allArticles.findIndex((a) => a.slug === slug);
-  const article = index >= 0 ? allArticles[index] : undefined;
-  const prevArticle = index > 0 ? allArticles[index - 1] : undefined;
+  const article = allArticles.find((a) => a.slug === slug);
+  const [rawContent, setRawContent] = useState<string>(
+    () => getArticleContentSync(article) ?? ''
+  );
+  const [loadingBody, setLoadingBody] = useState<boolean>(
+    () => Boolean(article && getArticleContentSync(article) === null)
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!article) {
+      setRawContent('');
+      setLoadingBody(false);
+      return;
+    }
+    const sync = getArticleContentSync(article);
+    if (sync !== null) {
+      setRawContent(sync);
+      setLoadingBody(false);
+      return;
+    }
+    setLoadingBody(true);
+    loadArticleContent(article)
+      .then((body) => {
+        if (!cancelled) {
+          setRawContent(body);
+          setLoadingBody(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRawContent('');
+          setLoadingBody(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [article]);
+  const sameSectionArticles = useMemo(() => {
+    if (!article) return [];
+    const sec = article.section ?? 'blog';
+    return allArticles.filter((a) => (a.section ?? 'blog') === sec);
+  }, [allArticles, article]);
+
+  const secIndex = article ? sameSectionArticles.findIndex((a) => a.slug === article.slug) : -1;
+  const prevArticle = secIndex > 0 ? sameSectionArticles[secIndex - 1] : undefined;
   const nextArticle =
-    index >= 0 && index < allArticles.length - 1 ? allArticles[index + 1] : undefined;
+    secIndex >= 0 && secIndex < sameSectionArticles.length - 1
+      ? sameSectionArticles[secIndex + 1]
+      : undefined;
+
+  const isLifeEssay = article?.section === 'life';
+  const backUrl = isLifeEssay ? '/writing?tab=life' : '/writing';
+  const backLabel = isLifeEssay ? '返回生活写作' : '返回技术博客';
 
   const cleanedMarkdown = useMemo(() => {
-    if (!article) return '';
+    if (!rawContent) return '';
     // Avoid duplicating the header H1 if the Markdown source starts with a top-level `# Title`
-    return article.content.replace(/^\s*#\s+[^\n]+\n+/, '');
-  }, [article]);
+    return rawContent.replace(/^\s*#\s+[^\n]+\n+/, '');
+  }, [rawContent]);
 
   const headings = useMemo(
     () => (cleanedMarkdown ? extractTocHeadings(cleanedMarkdown) : []),
@@ -72,12 +140,12 @@ const ArticleDetail: React.FC = () => {
 
       <div className="flex items-center justify-between gap-3 mb-8">
         <Link
-          to="/writing"
+          to={backUrl}
           onClick={() => playSound('tick')}
           className="inline-flex items-center gap-1.5 text-[13px] text-[var(--gray-8)] hover:text-[var(--gray-12)] transition-colors"
         >
           <ArrowLeft size={14} aria-hidden="true" />
-          <span>返回写作</span>
+          <span>{backLabel}</span>
         </Link>
 
         <button
@@ -86,8 +154,9 @@ const ArticleDetail: React.FC = () => {
             playSound('click');
             downloadTextFile(
               `${article.slug}.md`,
-              `---\ntitle: ${article.title}\ndate: ${article.date}\ncategory: ${article.category}\n---\n\n${article.content}`
+              `---\ntitle: ${article.title}\ndate: ${article.date}\ncategory: ${article.category}\n---\n\n${rawContent}`
             );
+            showToast({ text: `已导出 ${article.slug}.md`, tone: 'success' });
           }}
           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--gray-4)] bg-[var(--gray-2)] text-[11.5px] font-mono text-[var(--gray-9)] hover:text-[var(--gray-12)] cursor-pointer"
         >
@@ -99,6 +168,10 @@ const ArticleDetail: React.FC = () => {
       {/* Article Header */}
       <header className="space-y-4 pb-7 mb-8 hairline-dashed-b">
         <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-[11.5px] text-[var(--gray-8)]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--gray-12)] text-[var(--gray-1)]">
+            {isLifeEssay ? <Feather size={11} /> : <Code size={11} />}
+            <span>{isLifeEssay ? '生活写作' : '技术博客'}</span>
+          </span>
           <span className="px-2 py-0.5 rounded bg-[var(--gray-2)] border border-[var(--gray-4)] text-[var(--gray-11)]">
             {article.category}
           </span>
@@ -109,14 +182,26 @@ const ArticleDetail: React.FC = () => {
               约 {article.readingMinutes} 分钟
             </span>
           )}
+          {article.mood && (
+            <span className="inline-flex items-center gap-1">
+              <Smiley size={12} aria-hidden="true" />
+              {article.mood}
+            </span>
+          )}
+          {article.location && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin size={12} aria-hidden="true" />
+              {article.location}
+            </span>
+          )}
           {article.isArchive && (
             <span className="px-2 py-0.5 rounded bg-[var(--signal-soft)] text-[var(--signal)] border border-[var(--signal-border)]">
-              历史经验归档
+              建站复盘归档
             </span>
           )}
           {article.isMock && (
             <span className="px-2 py-0.5 rounded bg-[var(--signal-soft)] text-[var(--signal)] border border-[var(--signal-border)]">
-              Mock 示例内容
+              Mock 模板
             </span>
           )}
         </div>
@@ -175,33 +260,24 @@ const ArticleDetail: React.FC = () => {
         )}
       </header>
 
-      {/* Inline Collapsible Table of Contents */}
-      {headings.length > 1 && (
-        <details className="mb-8 rounded-xl border border-[var(--gray-4)] bg-[var(--surface-1)] px-4 py-3 text-[13px]">
-          <summary className="font-mono text-[11.5px] uppercase tracking-wider text-[var(--gray-8)] cursor-pointer select-none">
-            目录大纲 · Table of Contents ({headings.length})
-          </summary>
-          <ul className="mt-3 space-y-1.5 pt-2 hairline-dashed-t">
-            {headings.map((h) => (
-              <li key={h.id} className={h.level === 3 ? 'pl-4' : ''}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound('tick');
-                    document.getElementById(h.id)?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="text-left text-[var(--gray-9)] hover:text-[var(--signal)] transition-colors cursor-pointer"
-                >
-                  {h.text}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      {/* Dual-mode Scroll-Spy TOC (Right Margin on XL / Collapsible on smaller screens) */}
+      <ScrollSpyToc headings={headings} renderTick={renderTick} />
 
-      {/* Markdown Body */}
-      <SafeMarkdown markdown={cleanedMarkdown} />
+      {/* Markdown Body (with lazy loading shimmer) */}
+      {loadingBody ? (
+        <div className="space-y-4 py-4 animate-pulse" aria-label="文章正文加载中">
+          <div className="h-5 w-2/3 rounded bg-[var(--gray-3)]" />
+          <div className="h-4 w-full rounded bg-[var(--gray-3)]" />
+          <div className="h-4 w-5/6 rounded bg-[var(--gray-3)]" />
+          <div className="h-32 w-full rounded-xl bg-[var(--surface-1)] border border-[var(--gray-4)]" />
+          <div className="h-4 w-4/5 rounded bg-[var(--gray-3)]" />
+        </div>
+      ) : (
+        <SafeMarkdown
+          markdown={cleanedMarkdown}
+          onRendered={() => setRenderTick((t) => t + 1)}
+        />
+      )}
 
       <CrosshairDivider className="my-12" />
 
