@@ -12,9 +12,34 @@ export interface HotFeedItem {
   title: string;
   url: string;
   meta: string;
+  summary?: string;
   scoreLabel?: string;
   tags?: string[];
   source: string;
+  secondaryUrl?: string;
+  secondaryLabel?: string;
+}
+
+export interface AiHotDailyItem {
+  id: string;
+  title: string;
+  summary: string;
+  sourceName: string;
+  originalUrl: string;
+  aihotUrl: string;
+}
+
+export interface AiHotDailyReport {
+  date: string;
+  generatedAt?: string;
+  leadTitle?: string;
+  leadParagraph?: string;
+  reportUrl: string;
+  highlights: AiHotDailyItem[];
+  sections: Array<{
+    label: string;
+    items: AiHotDailyItem[];
+  }>;
 }
 
 interface CacheEnvelope<T> {
@@ -72,7 +97,7 @@ export async function fetchSkillLeaderboard(force = false): Promise<{
   items: LiveSkillRankItem[];
   live: boolean;
 }> {
-  const cacheKey = 'mmxdev:lab:skill-leaderboard:v2';
+  const cacheKey = 'mmxdev:lab:skill-leaderboard:v3';
   if (!force) {
     const cached = readCache<LiveSkillRankItem[]>(cacheKey);
     if (cached) return { items: cached.data, live: cached.live };
@@ -131,6 +156,230 @@ export async function fetchSkillLeaderboard(force = false): Promise<{
   const sorted = results.sort((a, b) => b.stars - a.stars);
   writeCache(cacheKey, sorted, anyLive);
   return { items: sorted, live: anyLive };
+}
+
+/**
+ * 0. AIHOT Public API v1 (https://aihot.news — Open-source by KKKKhazix / 数字生命卡兹克)
+ *    Personal non-commercial use is free, no API key required, CORS open (`*`).
+ *    Always preserve AIHOT attribution & original/story links.
+ */
+export async function fetchAiHotTopics(force = false): Promise<{
+  items: HotFeedItem[];
+  live: boolean;
+}> {
+  const cacheKey = 'mmxdev:radar:aihot-topics:v1';
+  if (!force) {
+    const cached = readCache<HotFeedItem[]>(cacheKey);
+    if (cached) return { items: cached.data, live: cached.live };
+  }
+
+  try {
+    const res = await fetchJsonWithTimeout<{
+      items?: Array<{
+        rank?: number;
+        id: string;
+        title: string;
+        source?: { name?: string };
+        links?: { aihot?: string; original?: string; story?: string };
+        sourceCount?: number;
+        signalCount?: number;
+        sourceNames?: string[];
+        latestAt?: string;
+      }>;
+    }>('https://aihot.news/api/v1/hot-topics', 7500);
+
+    const items: HotFeedItem[] = (res.items || []).map((t) => {
+      const updatedTime = t.latestAt
+        ? new Date(t.latestAt).toLocaleString('zh-CN', {
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : '';
+      return {
+        id: `aihot-topic-${t.id}`,
+        title: t.title,
+        url: t.links?.original || t.links?.story || t.links?.aihot || 'https://aihot.news/hot',
+        secondaryUrl: t.links?.story || t.links?.aihot,
+        secondaryLabel: 'AIHOT 事件脉络',
+        meta: `${t.source?.name || '多源聚合'}${t.sourceCount ? ` · ${t.sourceCount} 个信源追踪` : ''}${updatedTime ? ` · ${updatedTime}` : ''}`,
+        scoreLabel: t.signalCount ? `🔥 ${t.signalCount} 信号` : `#${t.rank ?? ''}`,
+        tags: (t.sourceNames || []).slice(0, 3),
+        source: 'AIHOT',
+      };
+    });
+
+    if (items.length > 0) {
+      writeCache(cacheKey, items, true);
+      return { items, live: true };
+    }
+  } catch {
+    // fallback below
+  }
+
+  return {
+    live: false,
+    items: [
+      {
+        id: 'aihot-topic-fb',
+        title: 'AIHOT 实时热点暂未连通，点击右上角刷新或直接访问 aihot.news',
+        url: 'https://aihot.news/hot',
+        meta: '数字生命卡兹克开源 AI 热点雷达 · https://github.com/KKKKhazix/AIHOT',
+        scoreLabel: 'Offline',
+        source: 'AIHOT',
+      },
+    ],
+  };
+}
+
+export async function fetchAiHotDaily(force = false): Promise<{
+  report: AiHotDailyReport | null;
+  live: boolean;
+}> {
+  const cacheKey = 'mmxdev:radar:aihot-daily:v2';
+  if (!force) {
+    const cached = readCache<AiHotDailyReport | null>(cacheKey);
+    if (cached) return { report: cached.data, live: cached.live };
+  }
+
+  try {
+    const res = await fetchJsonWithTimeout<{
+      report?: {
+        date?: string;
+        generatedAt?: string;
+        lead?: string | { title?: string; leadParagraph?: string };
+        links?: { aihot?: string };
+        highlights?: Array<{
+          id: string;
+          title: string;
+          summary?: string;
+          source?: { name?: string };
+          links?: { aihot?: string; original?: string };
+        }>;
+        sections?: Array<{
+          label: string;
+          items?: Array<{
+            id: string;
+            title: string;
+            summary?: string;
+            source?: { name?: string };
+            links?: { aihot?: string; original?: string };
+          }>;
+        }>;
+      };
+    }>('https://aihot.news/api/v1/dailies/latest', 7500);
+
+    const r = res.report;
+    if (r && (r.highlights?.length || r.sections?.length || r.lead)) {
+      const mapItem = (it: {
+        id: string;
+        title: string;
+        summary?: string;
+        source?: { name?: string };
+        links?: { aihot?: string; original?: string };
+      }): AiHotDailyItem => ({
+        id: it.id,
+        title: typeof it.title === 'string' ? it.title : '',
+        summary: typeof it.summary === 'string' ? it.summary : '',
+        sourceName: it.source?.name || 'AIHOT 精选',
+        originalUrl: it.links?.original || it.links?.aihot || 'https://aihot.news/daily',
+        aihotUrl: it.links?.aihot || 'https://aihot.news/daily',
+      });
+
+      const leadTitle =
+        typeof r.lead === 'object' && r.lead !== null && typeof r.lead.title === 'string'
+          ? r.lead.title
+          : undefined;
+      const leadParagraph =
+        typeof r.lead === 'string'
+          ? r.lead
+          : typeof r.lead === 'object' && r.lead !== null && typeof r.lead.leadParagraph === 'string'
+          ? r.lead.leadParagraph
+          : undefined;
+
+      const report: AiHotDailyReport = {
+        date: r.date || new Date().toISOString().slice(0, 10),
+        generatedAt: r.generatedAt,
+        leadTitle,
+        leadParagraph,
+        reportUrl: r.links?.aihot || 'https://aihot.news/daily',
+        highlights: (r.highlights || []).map(mapItem),
+        sections: (r.sections || [])
+          .filter((s) => s.items && s.items.length > 0)
+          .map((s) => ({
+            label: s.label,
+            items: (s.items || []).map(mapItem),
+          })),
+      };
+
+      writeCache(cacheKey, report, true);
+      return { report, live: true };
+    }
+  } catch {
+    // fallback below
+  }
+
+  return { report: null, live: false };
+}
+
+export async function fetchAiHotLatestItems(force = false): Promise<{
+  items: HotFeedItem[];
+  live: boolean;
+}> {
+  const cacheKey = 'mmxdev:radar:aihot-items:v1';
+  if (!force) {
+    const cached = readCache<HotFeedItem[]>(cacheKey);
+    if (cached) return { items: cached.data, live: cached.live };
+  }
+
+  try {
+    const res = await fetchJsonWithTimeout<{
+      items?: Array<{
+        id: string;
+        title: string;
+        summary?: string;
+        reason?: string;
+        score?: number;
+        category?: string;
+        publishedAt?: string;
+        source?: { name?: string };
+        links?: { aihot?: string; original?: string };
+      }>;
+    }>('https://aihot.news/api/v1/items?limit=14', 7500);
+
+    const items: HotFeedItem[] = (res.items || []).map((it) => {
+      const timeStr = it.publishedAt
+        ? new Date(it.publishedAt).toLocaleString('zh-CN', {
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : '';
+      return {
+        id: `aihot-item-${it.id}`,
+        title: it.title,
+        summary: it.summary || it.reason,
+        url: it.links?.original || it.links?.aihot || 'https://aihot.news/',
+        secondaryUrl: it.links?.aihot,
+        secondaryLabel: 'AIHOT 详情',
+        meta: `${it.source?.name || 'AIHOT'}${timeStr ? ` · ${timeStr}` : ''}`,
+        scoreLabel: it.score ? `${it.score} 分` : '精选',
+        tags: it.category ? [it.category] : undefined,
+        source: 'AIHOT',
+      };
+    });
+
+    if (items.length > 0) {
+      writeCache(cacheKey, items, true);
+      return { items, live: true };
+    }
+  } catch {
+    // fallback below
+  }
+
+  return { live: false, items: [] };
 }
 
 /**

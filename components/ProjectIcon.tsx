@@ -4,8 +4,11 @@ import {
   ChatCircleDots,
   CloudArrowUp,
   Compass,
+  Cpu,
+  GameController,
   GridFour,
   Layout,
+  Notebook,
 } from '@phosphor-icons/react';
 import { Project } from '../types';
 
@@ -17,6 +20,18 @@ export const ProjectIcon: React.FC<{ kind?: Project['iconKind']; size?: 'sm' | '
   const iconSize = size === 'sm' ? 18 : 21;
 
   const map: Record<NonNullable<Project['iconKind']>, { icon: React.ReactNode; accent: string }> = {
+    agent: {
+      icon: <Cpu size={iconSize} weight="duotone" aria-hidden="true" />,
+      accent: 'text-[var(--signal)]',
+    },
+    rpg: {
+      icon: <GameController size={iconSize} weight="duotone" aria-hidden="true" />,
+      accent: 'text-amber-600 dark:text-amber-400',
+    },
+    note: {
+      icon: <Notebook size={iconSize} weight="duotone" aria-hidden="true" />,
+      accent: 'text-emerald-600 dark:text-emerald-400',
+    },
     ai: {
       icon: <Brain size={iconSize} weight="duotone" aria-hidden="true" />,
       accent: 'text-[var(--signal)]',

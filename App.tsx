@@ -18,6 +18,7 @@ const Projects = lazy(() => import('./pages/Projects'));
 const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
 const AISkillDetail = lazy(() => import('./pages/AISkillDetail'));
 const Lab = lazy(() => import('./pages/Lab'));
+const Radar = lazy(() => import('./pages/Radar'));
 const About = lazy(() => import('./pages/About'));
 
 const PageSkeleton: React.FC = () => (
@@ -60,6 +61,7 @@ const AppRoutes: React.FC = () => {
               <Route path="/projects" element={<Projects />} />
               <Route path="/project/:id" element={<ProjectDetail />} />
               <Route path="/lab" element={<Lab />} />
+              <Route path="/radar" element={<Radar />} />
               <Route path="/ai" element={<Navigate to="/projects" replace />} />
               <Route path="/ai/:id" element={<AISkillDetail />} />
               <Route path="/ai-detail/:id" element={<AISkillDetail />} />

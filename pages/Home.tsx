@@ -186,7 +186,7 @@ const Home: React.FC = () => {
     {
       to: '/lab',
       title: '实验室',
-      metric: '5 玩具 · Skill榜 · 热点',
+      metric: '5 个互动玩具',
       preview: <LabMicroPreview />,
     },
   ];
@@ -247,6 +247,14 @@ const Home: React.FC = () => {
                 className="text-[var(--gray-12)] underline decoration-[var(--gray-5)] underline-offset-4 hover:decoration-[var(--signal)] transition-colors"
               >
                 影像媒体
+              </Link>
+              ，实时追踪{' '}
+              <Link
+                to="/radar"
+                onClick={() => playSound('tick')}
+                className="text-[var(--gray-12)] underline decoration-[var(--gray-5)] underline-offset-4 hover:decoration-[var(--signal)] transition-colors"
+              >
+                AI 热点雷达 & Skill
               </Link>
               ，以及持续折腾新奇玩意儿的{' '}
               <Link

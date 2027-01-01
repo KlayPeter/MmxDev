@@ -2,6 +2,166 @@ import { Project } from '../types';
 
 export const PROJECTS: Project[] = [
   {
+    id: 'ai-delivery-ops-agent',
+    title: 'AI Delivery Ops Agent - 可审计 Agent 插件工作台',
+    domain: 'github.com/KlayPeter/AI-Delivery-Ops-Agent',
+    year: '2026',
+    featured: true,
+    iconKind: 'agent',
+    description:
+      '本地优先、面向开发者与知识工作者的可审计 Agent 插件工作台（Apache 2.0 开源）。基于 Bun + Elysia + Prisma + Cordis 微内核架构装配 16 插件 / 9 Agent，贯通多源文档采集、引用溯源与知识复核、可复用任务配方及 MCP / OpenAPI / SKILL.md 治理接入，配套 630+ 后端自动化测试。',
+    coverImage:
+      'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?auto=format&fit=crop&q=80&w=800',
+    tags: ['Bun', 'Elysia', 'Cordis', 'React 19', 'MCP', 'Vercel AI SDK', 'SQLite'],
+    category: 'AI',
+    githubUrl: 'https://github.com/KlayPeter/AI-Delivery-Ops-Agent',
+    liveUrl: '',
+    situation: `在真实使用 AI Agent 处理研究、文档归纳与研发交付任务时，我发现市面上的通用聊天式 Agent 存在三个工程级硬伤：
+
+1. **黑盒执行，无法复核**：模型给出一段总结，却不知道引用了哪份文档的哪一行；当源文档更新后，历史回答悄悄过期却无人察觉。
+2. **能力耦合，难扩展且难治理**：每接一个工具、数据源或模型提供者，都要改核心代码，缺少统一的插件生命周期、权限声明和资源释放边界。
+3. **一次性对话，难沉淀复用**：跑通一次复杂的多步研究或同步任务后，下次只能重新贴 Prompt，参数、步骤和版本差异无法对比与审计。
+
+我决定从工程治理与系统可信度出发，打造一个**「确定性领域服务 + 受治理插件微内核 + 证据链可复核」**的本地优先 Agent 工作台。`,
+    task: `在单机本地优先、零强制外部账号/密钥的前提下，完成一套可验证、可扩展的 Agent 运行与插件平台：
+
+- **微内核插件体系**：将个人知识库、研究助手、任务配方、资料收集、模型提供者（OpenAI / Gemini / Ollama）、MCP / OpenAPI / SKILL.md 接入与可选团队能力（GitHub / 飞书 / TAPD）彻底插件化，支持独立启停、组合装配与资源安全释放。
+- **确定性状态与引用审计**：业务状态由确定性领域服务维护，Agent 只通过受治理工具执行；所有回答保留原文引用与版本指纹，支持源文档变更后的批量「知识复核」。
+- **可靠执行与任务配方**：支持立即启动回执、过程追踪、暂停与人工补充继续、委派预算控制，以及把成功运行固化为可追溯参数的「任务配方」。
+- **高置信工程验证**：建立覆盖真实 SDK、协议边界、插件生命周期与前后端契约的自动化回归测试基线。`,
+    action: `### 1. Cordis 插件微内核与分层边界
+
+- 后端选用 **Bun + Elysia + Prisma (SQLite) + \`@deepseek-ai/cordis\`**，明确划分「宿主确定性领域服务」与「可插拔业务插件」边界。
+- 统一设计插件 **Manifest、依赖声明、权限边界、页面/API 贡献与结果校验规则**；默认 HTTP 个人工作台装配 **16 个插件 / 9 个 Agent**（配置 GitHub 后为 18 插件 / 10 Agent），支持通过 \`base: personal\` 在个人工作台上增量追加插件。
+- 将 **OpenAI / Gemini / Ollama** 拆分为三个无独立 Agent 的模型提供者插件，本机 HTTP 接口无需 Key 即可打通 RAG 与研究链路，且显式隔离代理与凭据防止密钥泄露。
+
+### 2. 资料入库 → 证据引用 → 知识复核闭环
+
+- 集成 **Readability / MarkItDown 0.1.9** 将公开网页与 PDF / DOCX / PPTX / XLSX 转为带来源指纹的 Markdown，经人工确认后收录至本地资料库。
+- 个人研究助手通过父子 Agent 委派完成「笔记检索 → 引用回答 → 研究稿」链路，完整记录子运行与原文行号。
+- 构建独立 **「知识复核」** 模块：源文档变动后不覆盖旧回答，而是生成独立检查记录，标出变更、缺失或不可访问的引用，并支持按路径筛选批量复核与定期复核插件。
+
+### 3. 开源生态免改造接入（MCP / OpenAPI / SKILL.md）与任务配方
+
+- 实现 **MCP 工具发现与通用运行器**（stdio / HTTPS）：勾选只读工具、显式授权并导出配置，重启后直接运行而无需手写适配页。
+- 实现 **OpenAPI 审查导出固定 GET 工具** 与 **GitHub \`SKILL.md\` 审查接入**，保留来源与响应指纹；同时提供 **「笔记回写」**，人工编辑确认并重验引用后才新建带来源的笔记，绝不静默篡改原文件。
+- 实现 **「任务配方（Task Recipes）」**：从成功运行提取原始参数与执行版本，下次审查后可微调参数复用，并记录「本次参数已修改」与血缘关联。
+
+### 4. 可审计工程纪律与自动化回归
+
+- 推行 **功能卡（\`FEATURE.md\`）与行为变更同步提交**，所有结果校验规则版本化，支持对两次已完成运行做结构、步骤与版本 diff。
+- 前端采用 **React 19 + TypeScript + Vite + Ant Design 6 + SWR**，重点打磨 375px 移动端无溢出适配与运行步骤时间线可视化。`,
+    result: `### 核心成果
+
+- **完整开源交付**：以 Apache 2.0 协议发布 \`v0.1.0-alpha\`，无需配置飞书、TAPD 或付费模型 Key 即可一键本地启动体验无模型示例知识检索与工作台全流程。
+- **高覆盖自动化验证**：后端累计通过 **633+ 项自动化测试**（涵盖真实 AI SDK 协议链路、父子委派、预算拦截、知识复核、配方重放、插件移除/恢复与安全回环校验），前端通过 **22 项测试** 与严格类型/构建门禁。
+- **个人能力跃迁**：这是我第一次跳出「调模型套壳界面」，真正从 **插件微内核、确定性状态机、人机协同审批闸门与可审计证据链** 的系统视角完整落地一套 AI 工程基础设施。`,
+  },
+  {
+    id: 'mainline',
+    title: 'Mainline - 本地优先都市像素风人生主线 RPG',
+    domain: 'github.com/KlayPeter/Mainline',
+    year: '2026',
+    featured: true,
+    iconKind: 'rpg',
+    description:
+      '本地优先、移动端优先的都市像素风人生任务与自我管理系统。采用 pnpm + Turborepo Monorepo（React 19 + Fastify 5 + SQLite + DeepSeek），以「每日唯一主线 + AI 提案人工确认 + 五维成长账本与现实积分兑换」打通目标到执行的现实闭环。',
+    coverImage:
+      'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&q=80&w=800',
+    tags: ['React 19', 'Fastify 5', 'SQLite', 'Turborepo', 'TypeScript', 'DeepSeek'],
+    category: 'AI',
+    githubUrl: 'https://github.com/KlayPeter/Mainline',
+    liveUrl: '',
+    situation: `我尝试过很多待办清单和习惯打卡工具，最后往往都沦为「越积越长的焦虑列表」：
+
+- 传统 Todo App 只管罗列任务，却不帮你识别**今天真正推进人生的唯一主线**；
+- 纯前端 LocalStorage 工具一旦清浏览器缓存，几个月的成长记录和复盘就直接蒸发；
+- 不少所谓 AI 规划工具要么把 API Key 暴露在前端，要么由 AI 直接越权改写数据，且一旦断网或没配 Key 整个应用就瘫痪。
+
+我想做一个**自己每天真会打开用**的现实人生 RPG 系统：既具备都市像素游戏般的即时正向反馈，又拥有工程级的本地数据可靠性与清醒的 AI 边界。`,
+    task: `在单机、零账号、移动优先的架构约束下，设计并交付 v0.1 本地可上线基线：
+
+- **单一事实来源与本地数据安全**：所有业务数据落盘本机 SQLite（绝不依赖浏览器缓存做主存储），支持幂等迁移、全量 JSON 备份导出/导入预览与安全副本恢复；承诺凭据图片仅存本地，绝不发送给外部 AI。
+- **「AI 只提提案，人工确认才落库」**：后端读取 \`.env\` 中的 DeepSeek 配置，结合档案、活跃目标与复盘记忆生成主线规划和中断建议，但任何写入必须经用户确认；AI 离线时全部核心功能完整可用。
+- **完整日常激励闭环**：串联 Today 唯一主线、专注计时/中断、24 小时承诺兑现、睡前结算（含 5 分钟撤销）、五维属性账本、确定性等级阶梯、个人现实积分兑换架与像素角色换装。`,
+    action: `### 1. Monorepo 契约共享与本地优先架构
+
+- 使用 **pnpm Workspace + Turborepo** 组织 \`apps/web\`（React 19 + Vite 8 + Phosphor Icons）、\`apps/api\`（Node.js 22 + Fastify 5）与 \`packages/contracts\`（前后端共享类型契约）。
+- 严格执行「SQLite 是唯一事实来源」：设计 **19 项幂等数据库迁移**，配套全量 JSON 导出、导入前差异预览、覆盖前自动落盘安全副本及进程优雅停机关闭连接。
+
+### 2. 业务闭环与现实游戏化设计
+
+- **Today 与主线推进**：强制聚焦每日唯一主线，打通专注计时/暂停/中断、成果提交自评、24h 承诺兑现（支持本机图片凭据）以及跨日未完成任务结转与改期。
+- **日常与睡前结算**：引入「逻辑日」推进机制，解决熬夜跨午夜打卡错乱的真实痛点；支持请假、延后与 **5 分钟防误触撤销**，并一键串联次日行动规划。
+- **五维成长与积分兑换**：构建可追溯的五维属性账本与基于总经验的确定性等级阶梯；积分兑换架支持自定义现实奖励与**原子扣分**，联动像素角色姿态与换装反馈。
+
+### 3. 克制的 AI 提案编排（Proposal Pattern）
+
+- AI 能力完全收口在 Fastify 后端，向浏览器暴露不含密钥的安全状态视图；仅发送必要文本上下文，不传本机凭据图片。
+- 固定 \`AI 生成 proposal → 前端审查/微调 → 用户显式确认 → 事务落库\` 流程，既吸收了大模型辅助拆解目标的价值，又杜绝 AI 幻觉污染个人长期账本。
+
+### 4. 产品文档先行与质量门禁
+
+- 完整沉淀了 PRD、竞品分析、交互草图、后端技术设计、\`AGENTS.md\` 与 \`SOP.md\`；统一 \`pnpm check\` 门禁串起 \`turbo typecheck test build\`（前后端均配备 Vitest 自动化测试）。`,
+    result: `### 核心成果
+
+- **交付 v0.1 生产级本地基线**：前端、Fastify API、共享契约包、SQLite 19 项迁移、备份恢复与 AI 提案链路全部通过 \`pnpm check\` 门禁，自己可长期日用沉淀成长数据。
+- **架构思维沉淀**：验证了「本地优先（Local-First）+ 明确非目标（首版克制不做云同步与分布式）+ AI Proposal 确认闸门」的实用产品工程范式，也证明了用强契约 Monorepo 与文档驱动能让个人独立开发保持清晰节奏。`,
+  },
+  {
+    id: 'peter-fav2note',
+    title: 'fav2note - 跨平台收藏夹转 Obsidian 知识库工具',
+    domain: 'github.com/KlayPeter/peter-fav2note',
+    year: '2026',
+    featured: true,
+    iconKind: 'note',
+    description:
+      '把小红书、抖音、微信公众号收藏自动转化为 Obsidian 结构化知识库的本地多模态工具（MIT 开源，已发布 Windows 桌面安装包）。打通采集、规则+LLM 预筛、faster-whisper 本地转写、RapidOCR 图文识别、分节关键帧截图与相似度自动双链全流水线。',
+    coverImage:
+      'https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&q=80&w=800',
+    tags: ['Python', 'FastAPI', 'Playwright', 'Whisper', 'RapidOCR', 'Electron', 'SQLite'],
+    category: 'AI',
+    githubUrl: 'https://github.com/KlayPeter/peter-fav2note',
+    liveUrl: 'https://github.com/KlayPeter/peter-fav2note/releases',
+    situation: `每个内容消费者和学习者几乎都有同一个痛点：**「刷到干货点个收藏，然后收藏夹彻底沦为只进不出的信息黑洞。」**
+
+一方面，小红书、抖音、公众号各自封闭，视频无法全文检索，过几个月链接还可能失效；另一方面，市面上的「剪藏工具」往往只是存了个网址或塞进大模型吐一篇千篇一律的读后感，既丢掉了视频里的关键演示画面，又容易因为重复跑低质量收藏浪费大量 Token。
+
+我决定做一套真正把**「跨平台收藏 → 可回头查阅的 Obsidian 个人知识库」**跑通的本地自动化流水线。`,
+    task: `打造一个普通用户下载 \`.exe\` 就能直接用的本地多模态知识转换工具，解决 4 个核心工程难题：
+
+- **三平台异构采集与风控适配**：统一小红书、抖音、微信公众号三条差异极大的采集通道，且应对真实平台风控而非纸上谈兵。
+- **低成本高信噪比处理**：在下载与调 LLM 前过滤掉带货/纯娱乐/过短内容，并保证断点续跑不重复花钱。
+- **多模态信息无损保留**：兼顾有声视频（语音转写）、无声/纯 BGM 视频与图文（抽帧 + OCR）、以及需要保留代码/表格原貌的公众号长文。
+- **零环境门槛交付**：同时支持命令行、本地 FastAPI Web 面板与独立桌面安装包（内置 Python 运行时）。`,
+    action: `### 1. 薄分层 \`Source\` 抽象与务实的平台风控应对
+
+- 抽象极简 \`Source\` 接口（\`collect()\` + \`fetch()\`），让小红书、抖音、公众号三条来源共用同一条后处理流水线，平台差异仅体现在 frontmatter 元数据中：
+  - **抖音**：Playwright 持久化本地登录态 + 游标全量翻页（直至 \`has_more=false\`），告别「只能拉最近 N 条」。
+  - **小红书**：实测直连易触发 \`error_code=300012\` IP 风控后，务实提供油猴滚动导出脚本（\`userscript/xhs-favorites-export.user.js\`）与浏览器回退路径，稳定不挂。
+  - **公众号**：创新设计**「微信转发到约定群 = 收藏」**，免登录免粘链接；同时对公众号走独立提炼策略——不做空洞读后感，只抽硬信息、标时效并保留代码与表格，全文原图另存 \`archives/\` 并建立双向链接。
+
+### 2. 八段式本地多模态流水线
+
+\`\`\`text
+收藏 → 采集 → 规则/LLM 预筛(keep/drop) → 下载 → faster-whisper / RapidOCR → 分节关键帧截图 → LLM 结构化提炼 → 相似度自动双链
+\`\`\`
+
+- **本地隐私与降级兜底**：语音转写采用本机 **faster-whisper**（CUDA 优先、自动退回 CPU），视频不出本机；遇到图文或无声 BGM 视频自动切换 **抽帧 + RapidOCR**，确保不掉链子。
+- **分节清晰帧截取**：按提炼出的内容分节在对应时间码附近挑选最清晰的一帧，避开片头空镜与转场糊帧。
+- **自动双链建图**：入库后基于内容相似度自动生成 Obsidian 双链，在关系图谱中自然形成主题簇。
+
+### 3. SQLite 状态机与独立桌面端打包
+
+- 用 **SQLite 状态表**精准记录每条收藏的生命周期，失败可精确重试，\`done\` 状态永不重复扣费，支持 \`daemon\` 定时增量采集处理。
+- 前端提供 **FastAPI 单页控制台 + pywebview / Electron 原生窗口**；编写 \`scripts/build_desktop.ps1\` 串联 **PyInstaller + electron-builder** 打出内置 Python 运行时的 Windows \`Setup.exe\` 安装包，开箱即用。`,
+    result: `### 核心成果
+
+- **真正可分发的成品软件**：已开源 MIT 仓库并在 GitHub Releases 发布独立安装包 \`fav2note Setup 0.1.0.exe\`，同时覆盖 CLI、本地 Web 面板与原生桌面三种入口。
+- **解决真实个人刚需**：成功把分散在抖音、小红书与微信里的技术 AI、学习方法与技能教程收藏沉淀成带关键帧截图、时间码、原文归档与自动双链的 Obsidian Vault。
+- **工程权衡收获**：深刻体会到真实世界自动化工具的核心竞争力在于**「直面平台风控的务实降级、状态机幂等防重跑、以及面向不同内容形态（短视频 vs 深度图文）的差异化信息抽取策略」**。`,
+  },
+  {
     id: '1',
     title: '面试麦 - AI智能面试平台',
     domain: '101.36.122.110:8000',

@@ -1,17 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Broadcast,
   Cube,
   DotsNine,
   DownloadSimple,
-  Flask,
   GlobeHemisphereEast,
   Mountains,
   Pause,
   Play,
   SpeakerHigh,
-  Sparkle,
   UploadSimple,
   Waveform,
 } from '@phosphor-icons/react';
@@ -19,14 +16,10 @@ import { PageBanner } from '../components/PageBanner';
 import { HalftonePortrait, HalftoneRenderStyle } from '../components/HalftonePortrait';
 import { CobeGlobeToy } from '../components/lab/CobeGlobeToy';
 import { FallingSandToy } from '../components/lab/FallingSandToy';
-import { SkillHubPanel } from '../components/lab/SkillHubPanel';
-import { HotRadarPanel } from '../components/lab/HotRadarPanel';
-import { SegmentedTabs } from '../components/SegmentedTabs';
 import { usePreferences } from '../context/PreferencesContext';
 import { useToast } from '../context/ToastContext';
 import { playSound, SoundKind } from '../utils/sound';
 
-type LabTab = 'toys' | 'skills' | 'radar';
 type ToyId = 'globe' | 'sand' | 'halftone' | 'holo' | 'tactile';
 type ShapeKind = 'icosahedron' | 'tesseract' | 'torus';
 
@@ -411,14 +404,20 @@ const TactileAudioLab: React.FC = () => {
 };
 
 const Lab: React.FC = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { showToast } = useToast();
-  const tabParam = searchParams.get('tab');
-  const initialTab: LabTab =
-    tabParam === 'skills' || tabParam === 'radar' ? tabParam : 'toys';
-
-  const [activeTab, setActiveTab] = useState<LabTab>(initialTab);
   const [activeToy, setActiveToy] = useState<ToyId>('globe');
+
+  // Preserve backward compatibility for old bookmarked URLs (/lab?tab=skills or /lab?tab=radar)
+  useEffect(() => {
+    const legacyTab = searchParams.get('tab');
+    if (legacyTab === 'skills') {
+      navigate('/radar?tab=leaderboard', { replace: true });
+    } else if (legacyTab === 'radar') {
+      navigate('/radar', { replace: true });
+    }
+  }, [searchParams, navigate]);
 
   // Halftone Studio states
   const [dotPitch, setDotPitch] = useState(4.2);
@@ -428,18 +427,6 @@ const Lab: React.FC = () => {
   const [removeBackdrop, setRemoveBackdrop] = useState(true);
   const [customImg, setCustomImg] = useState<string | null>(null);
   const halftoneCanvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const t = searchParams.get('tab');
-    const resolved: LabTab = t === 'skills' || t === 'radar' ? t : 'toys';
-    if (resolved !== activeTab) setActiveTab(resolved);
-  }, [searchParams, activeTab]);
-
-  const switchTab = (tab: LabTab) => {
-    playSound('switch');
-    setActiveTab(tab);
-    setSearchParams(tab === 'toys' ? {} : { tab });
-  };
 
   const handleUploadImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -524,30 +511,14 @@ const Lab: React.FC = () => {
   return (
     <div>
       <PageBanner
-        title="实验室 Lab 2.0"
-        subtitle="集合开源互动玩具、我平时常用的 AI Skill 装备库与实时排行，以及免 Key 直连的每日全球技术热点雷达。"
-        badge="5 玩具 · Skill榜 · 热点雷达"
+        title="互动实验室"
+        subtitle="纯粹的创意编程游乐场：收罗我折腾出来的 WebGL 地球仪、元胞自动机落沙物理、点阵工坊、4D 投影与 Web Audio 音效玩具。"
+        badge={`${TOYS.length} 个可玩实验`}
         blueprint
       />
 
-      {/* Lab 2.0 Three-Pillar Spring-Sliding Tab Switcher */}
-      <SegmentedTabs
-        layoutId="lab-main-tabs"
-        ariaLabel="实验室三大板块"
-        variant="bar"
-        className="mb-8"
-        value={activeTab}
-        onChange={switchTab}
-        items={[
-          { id: 'toys', label: '互动玩具站', icon: <Flask size={14} />, badge: TOYS.length },
-          { id: 'skills', label: 'Skill 装备库 & 排行', icon: <Sparkle size={14} />, badge: 'LIVE' },
-          { id: 'radar', label: '技术热点雷达', icon: <Broadcast size={14} />, badge: 'FREE' },
-        ]}
-      />
-
-      {/* TAB 1: INTERACTIVE TOYS GALLERY + FOCUSED STAGE */}
-      {activeTab === 'toys' && (
-        <div className="space-y-6">
+      {/* Focused Interactive Toys Gallery + Stage (Zero Outer Tab Clutter!) */}
+      <div className="space-y-6">
           {/* Compact Toy Index Selector Strip (scales cleanly as you add 10+ toys!) */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             {TOYS.map((toy) => {
@@ -757,14 +728,7 @@ const Lab: React.FC = () => {
               </div>
             )}
           </section>
-        </div>
-      )}
-
-      {/* TAB 2: PERSONAL SKILL ARSENAL & LIVE OPEN-SOURCE SKILL LEADERBOARD */}
-      {activeTab === 'skills' && <SkillHubPanel />}
-
-      {/* TAB 3: LIVE FREE TECH & AI HOT RADAR */}
-      {activeTab === 'radar' && <HotRadarPanel />}
+      </div>
     </div>
   );
 };

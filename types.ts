@@ -18,7 +18,7 @@ export interface Project {
   githubUrlServer?: string;
   liveUrl?: string;
   category: 'AI' | 'Web' | 'Mobile' | 'OpenSource';
-  iconKind?: 'ai' | 'chat' | 'cloud' | 'cms' | 'nav' | 'grid';
+  iconKind?: 'ai' | 'agent' | 'rpg' | 'note' | 'chat' | 'cloud' | 'cms' | 'nav' | 'grid';
 }
 
 export type ArticleSection = 'blog' | 'life';

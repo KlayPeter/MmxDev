@@ -12,6 +12,7 @@ import {
 import {
   Aperture,
   ArrowUp,
+  Broadcast,
   Command,
   Cube,
   Desktop,
@@ -81,10 +82,18 @@ const DOCK_ITEMS: DockItem[] = [
   {
     id: 'lab',
     to: '/lab',
-    label: '实验室',
+    label: '互动实验室',
     chord: 'L',
     match: (p) => p.startsWith('/lab'),
     icon: <Flask size={18} weight="regular" aria-hidden="true" />,
+  },
+  {
+    id: 'radar',
+    to: '/radar',
+    label: 'AI 雷达与 Skill',
+    chord: 'R',
+    match: (p) => p.startsWith('/radar'),
+    icon: <Broadcast size={18} weight="regular" aria-hidden="true" />,
   },
   {
     id: 'about',
@@ -325,7 +334,7 @@ export const FloatingDock: React.FC = () => {
             className="absolute -top-11 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-full dock-glass text-[11px] font-mono text-[var(--gray-10)] flex items-center gap-1.5"
           >
             <kbd className="keycap">G</kbd>
-            <span>+ H / W / P / J / L / A</span>
+            <span>+ H / W / P / J / L / R / A</span>
           </motion.div>
         )}
       </AnimatePresence>
